@@ -540,6 +540,12 @@ model GroupMessage {
   userId    String?
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   body      String
+  /// Un fichier joint (photo, video, document...) : sur le disque, dossier group-files/<id du message>
+  fileName  String?
+  fileMime  String?
+  fileSize  Int?
+  /// pdf | image | video | audio | office | other
+  fileKind  String?
   createdAt DateTime @default(now())
 
   @@index([createdAt])

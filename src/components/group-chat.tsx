@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
+import { Attachment, nameOf, uploadFile } from "@/components/chat-thread";
 import { MemberAvatar } from "@/components/member-avatar";
+import { UiPaperclip } from "@/components/ui-icons";
+import type { ChatFile } from "@/lib/chat-types";
 
 type GroupMessage = {
   id: string;
@@ -11,9 +14,14 @@ type GroupMessage = {
   hasPhoto: boolean;
   fromCoach: boolean;
   body: string;
+  /** Un fichier joint (photo, vidéo, document…) */
+  file: ChatFile | null;
   createdAt: string;
   mine: boolean;
 };
+
+/** Un fichier en train de partir (avec sa barre d'avancement). */
+type Upload = { id: number; name: string; progress: number; error: string | null };
 
 const EVERY_MS = 4000;
 const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -33,6 +41,13 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const version = useRef(0);
+  // Les fichiers (photo, vidéo, document…) : bouton trombone, glisser-déposer, ou coller une image
+  const uploadBase = coach ? "/api/group/files?as=coach" : "/api/group/files";
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const uploadCounter = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let alive = true;
@@ -61,7 +76,7 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
   useEffect(() => {
     const list = listRef.current;
     if (list && stick.current) list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-  }, [lastId]);
+  }, [lastId, uploads.length]);
 
   async function send() {
     const body = text.trim();
@@ -96,6 +111,53 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
     await fetch(`${base}${base.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
   }
 
+  /** Envoie des fichiers, un par un (dans l'ordre). */
+  function sendFiles(files: File[]) {
+    for (const file of files) {
+      const id = ++uploadCounter.current;
+      const name = nameOf(file);
+      stick.current = true;
+      setUploads((list) => [...list, { id, name, progress: 0, error: null }]);
+      queue.current = queue.current.then(async () => {
+        try {
+          const message = await uploadFile<GroupMessage>(
+            `${uploadBase}${uploadBase.includes("?") ? "&" : "?"}name=${encodeURIComponent(name)}`,
+            file,
+            (progress) => setUploads((list) => list.map((item) => (item.id === id ? { ...item, progress } : item))),
+          );
+          version.current += 1;
+          stick.current = true;
+          setMessages((previous) =>
+            previous?.some((item) => item.id === message.id) ? previous : [...(previous ?? []), message],
+          );
+          setUploads((list) => list.filter((item) => item.id !== id));
+        } catch (problem) {
+          const reason = problem instanceof Error ? problem.message : "The file was not sent.";
+          setUploads((list) => list.map((item) => (item.id === id ? { ...item, error: reason } : item)));
+        }
+      });
+    }
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(event.clipboardData.files);
+    if (files.length === 0) return;
+    event.preventDefault();
+    sendFiles(files);
+  }
+
+  function onDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    setDragging(true);
+  }
+
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    sendFiles(Array.from(event.dataTransfer.files));
+  }
+
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -105,10 +167,15 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
 
   return (
     <div
+      onDragOver={onDragOver}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
       className={
         bare
-          ? "flex min-h-0 flex-1 flex-col"
-          : "flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:h-[calc(100dvh-5.5rem)] max-sm:rounded-none max-sm:ring-0 lg:h-[calc(100dvh-10rem)]"
+          ? "relative flex min-h-0 flex-1 flex-col"
+          : "relative flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:h-[calc(100dvh-5.5rem)] max-sm:rounded-none max-sm:ring-0 lg:h-[calc(100dvh-10rem)]"
       }
     >
       {/* L'en-tête du groupe */}
@@ -122,6 +189,14 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
           <span className="block text-xs text-white/55">Everyone in the club · say hello in English!</span>
         </span>
       </header>
+      )}
+
+      {/* Glisser un fichier ici pour l'envoyer à tout le monde */}
+      {dragging && (
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-accent/70 bg-black/60 text-sm font-semibold text-white backdrop-blur-sm">
+          <UiPaperclip className="size-8 text-accent" />
+          Drop to send to everyone
+        </div>
       )}
 
       {/* Les messages */}
@@ -153,16 +228,65 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
             );
           })
         )}
+        {/* Les fichiers en train de partir */}
+        {uploads.map((upload) => (
+          <div key={upload.id} className="flex justify-end pt-2">
+            <div className="w-64 max-w-[82%] rounded-3xl rounded-br-lg bg-gradient-to-br from-accent/80 to-brand/80 px-4 py-2.5 text-sm text-white shadow-md">
+              <p className="break-words font-medium">
+                <UiPaperclip className="-mt-0.5 mr-1 inline size-4" />
+                {upload.name}
+              </p>
+              {upload.error ? (
+                <div className="mt-1.5 flex items-start gap-2">
+                  <p className="flex-1 text-xs text-amber-200">{upload.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => setUploads((list) => list.filter((item) => item.id !== upload.id))}
+                    className="text-xs font-bold underline"
+                  >
+                    OK
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/25">
+                  <div className="h-full rounded-full bg-white transition-[width]" style={{ width: `${upload.progress}%` }} />
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Écrire */}
       <div className="border-t border-white/10 bg-black/20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         {error && <p className="mb-2 text-xs text-amber-300">{error}</p>}
         <div className="flex items-end gap-2">
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              sendFiles(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            aria-label="Send a photo, a video or a file"
+            title="Photo, video, file..."
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white active:scale-90"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+              <path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+            </svg>
+          </button>
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
+            onPaste={onPaste}
             rows={1}
             maxLength={1000}
             placeholder={coach ? "Write to the whole club…" : "Write to everyone…"}
@@ -208,7 +332,7 @@ function Bubble({
         <div className="flex max-w-[82%] items-end gap-1.5">
           {canDelete && <DeleteButton onClick={onDelete} />}
           <div className="rounded-3xl rounded-br-lg bg-gradient-to-br from-accent to-brand px-4 py-2.5 text-sm text-white shadow-md">
-            <p className="whitespace-pre-line break-words">{message.body}</p>
+            <BubbleContent message={message} />
             <p className="mt-0.5 text-right text-[10px] text-white/70">{time(message.createdAt)}</p>
           </div>
         </div>
@@ -245,13 +369,27 @@ function Bubble({
         )}
       <div className="flex items-end gap-1.5">
         <div className={`rounded-3xl rounded-bl-lg px-4 py-2.5 text-sm text-white shadow-md ${message.fromCoach ? "bg-[#2e3192]/70 ring-1 ring-accent/40" : "bg-white/10"}`}>
-          <p className="whitespace-pre-line break-words">{message.body}</p>
+          <BubbleContent message={message} />
           <p className="mt-0.5 text-[10px] text-white/50">{time(message.createdAt)}</p>
         </div>
         {canDelete && <DeleteButton onClick={onDelete} />}
       </div>
       </div>
     </div>
+  );
+}
+
+/** Le contenu d'une bulle : le fichier joint (photo, vidéo, document…), puis le texte. */
+function BubbleContent({ message }: { message: GroupMessage }) {
+  return (
+    <>
+      {message.file && (
+        <div className={message.body ? "mb-1.5" : ""}>
+          <Attachment file={message.file} mine={message.mine} />
+        </div>
+      )}
+      {message.body && <p className="whitespace-pre-line break-words">{message.body}</p>}
+    </>
   );
 }
 
@@ -294,7 +432,7 @@ export function useGroupLast(coach = false): GroupPreview {
         if (!response.ok) return;
         const data = (await response.json()) as { messages?: GroupMessage[] };
         const message = data.messages?.[data.messages.length - 1];
-        if (alive) setLast(message ? { name: message.name, body: message.body, createdAt: message.createdAt, mine: message.mine } : null);
+        if (alive) setLast(message ? { name: message.name, body: message.body || (message.file ? `File: ${message.file.name}` : ""), createdAt: message.createdAt, mine: message.mine } : null);
       } catch {
         // Pas de réseau : on réessaie au prochain tour.
       }

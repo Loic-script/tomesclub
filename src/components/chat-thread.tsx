@@ -17,7 +17,7 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "num
 type Upload = { id: number; name: string; progress: number; error: string | null };
 
 /** Envoie un fichier avec XMLHttpRequest (pour suivre l'avancement). */
-function uploadFile(url: string, file: File, onProgress: (percent: number) => void): Promise<ChatMessage> {
+export function uploadFile<T = ChatMessage>(url: string, file: File, onProgress: (percent: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
@@ -26,7 +26,7 @@ function uploadFile(url: string, file: File, onProgress: (percent: number) => vo
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };
     xhr.onload = () => {
-      let data: { message?: ChatMessage; error?: string } | null = null;
+      let data: { message?: T; error?: string } | null = null;
       try {
         data = JSON.parse(xhr.responseText);
       } catch {
@@ -42,7 +42,7 @@ function uploadFile(url: string, file: File, onProgress: (percent: number) => vo
 }
 
 /** Un nom pour une image collée (le presse-papiers l'appelle souvent juste "image.png"). */
-function nameOf(file: File): string {
+export function nameOf(file: File): string {
   if (file.name && file.name !== "image.png") return file.name;
   const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
   const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
@@ -350,7 +350,7 @@ export function ChatThread({
 }
 
 /** Le fichier dans la bulle : la photo, la vidéo, le son, ou une carte à télécharger. */
-function Attachment({ file, mine }: { file: ChatFile; mine: boolean }) {
+export function Attachment({ file, mine }: { file: ChatFile; mine: boolean }) {
   if (file.kind === "image") {
     return (
       <a href={file.url} target="_blank" rel="noreferrer" className="block">

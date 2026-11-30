@@ -1,20 +1,11 @@
-import { isAdmin } from "@/lib/admin";
-import { cleanGroupText, deleteGroupMessage, listGroupMessages, postGroupMessage, type GroupViewer } from "@/lib/group-chat";
-import { getCurrentUser } from "@/lib/session";
+import { cleanGroupText, deleteGroupMessage, groupViewerOf as viewer, listGroupMessages, postGroupMessage } from "@/lib/group-chat";
 
 // Le chat de groupe du club.
 // GET  /api/group           → les derniers messages
 // POST /api/group { body }  → écrire
 // DELETE /api/group?id=…    → effacer (le sien ; le coach : n'importe lequel)
 // ?as=coach : depuis l'espace admin (session admin), on écrit en tant que coach.
-
-async function viewer(request: Request): Promise<GroupViewer | null> {
-  if (new URL(request.url).searchParams.get("as") === "coach") {
-    return (await isAdmin()) ? { coach: true } : null;
-  }
-  const user = await getCurrentUser();
-  return user ? { userId: user.id } : null;
-}
+// Les fichiers : POST /api/group/files (voir à côté).
 
 export async function GET(request: Request) {
   const who = await viewer(request);

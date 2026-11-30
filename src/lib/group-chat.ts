@@ -1,7 +1,16 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { rm, stat } from "node:fs/promises";
+import path from "node:path";
+import { cleanFileName, safeExtension, storageRoot, writeUpload } from "@/lib/activity-files";
+import { isAdmin } from "@/lib/admin";
+import type { ChatFile } from "@/lib/chat-types";
+import { fileKindOf } from "@/lib/file-kinds";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/session";
 
 // Le chat de groupe : un seul fil pour tout le club. Le coach (admin) écrit sans compte membre.
+// On peut joindre un fichier (photo, vidéo, document…) : sur le disque, <dossier des fichiers>/group-files/<id>.<ext>
 
 export const GROUP_MAX_LENGTH = 1000;
 /** On montre les 150 derniers messages. */
@@ -15,6 +24,8 @@ export type GroupMessage = {
   hasPhoto: boolean;
   fromCoach: boolean;
   body: string;
+  /** Un fichier joint (photo, vidéo, document…) */
+  file: ChatFile | null;
   createdAt: string;
   /** Écrit par la personne qui regarde */
   mine: boolean;
@@ -22,6 +33,20 @@ export type GroupMessage = {
 
 /** Qui regarde : un membre (son id) ou le coach. */
 export type GroupViewer = { userId: string } | { coach: true };
+
+/** Qui fait la requête : ?as=coach depuis l'espace admin (session admin), sinon le membre connecté. */
+export async function groupViewerOf(request: Request): Promise<GroupViewer | null> {
+  if (new URL(request.url).searchParams.get("as") === "coach") {
+    return (await isAdmin()) ? { coach: true } : null;
+  }
+  const user = await getCurrentUser();
+  return user ? { userId: user.id } : null;
+}
+
+/** Où est le fichier joint d'un message, sur le disque. */
+function groupFilePath(id: string, name: string): string {
+  return path.join(storageRoot(), "group-files", `${id}${safeExtension(name)}`);
+}
 
 /** Le texte nettoyé (null s'il est vide). */
 export function cleanGroupText(value: unknown): string | null {
@@ -34,6 +59,10 @@ const SELECT = {
   id: true,
   userId: true,
   body: true,
+  fileName: true,
+  fileMime: true,
+  fileSize: true,
+  fileKind: true,
   createdAt: true,
   user: { select: { name: true, profile: { select: { firstName: true, lastName: true, photoType: true } } } },
 } as const;
@@ -42,6 +71,10 @@ type Row = {
   id: string;
   userId: string | null;
   body: string;
+  fileName: string | null;
+  fileMime: string | null;
+  fileSize: number | null;
+  fileKind: string | null;
   createdAt: Date;
   user: { name: string; profile: { firstName: string; lastName: string; photoType: string | null } | null } | null;
 };
@@ -60,6 +93,15 @@ function toMessage(row: Row, viewer: GroupViewer): GroupMessage {
     hasPhoto: Boolean(row.user?.profile?.photoType),
     fromCoach,
     body: row.body,
+    file: row.fileName
+      ? {
+          name: row.fileName,
+          mime: row.fileMime ?? "application/octet-stream",
+          size: row.fileSize ?? 0,
+          kind: row.fileKind ?? "other",
+          url: `/api/group-files/${row.id}`,
+        }
+      : null,
     createdAt: row.createdAt.toISOString(),
     mine: "coach" in viewer ? fromCoach : row.userId === viewer.userId,
   };
@@ -71,26 +113,68 @@ export async function listGroupMessages(viewer: GroupViewer): Promise<GroupMessa
   return rows.reverse().map((row) => toMessage(row, viewer));
 }
 
-/** Écrire dans le groupe. Un membre : au plus un message toutes les 2 secondes (pas de rafale). */
-export async function postGroupMessage(viewer: GroupViewer, body: string): Promise<GroupMessage | string> {
-  if ("userId" in viewer) {
-    const last = await prisma.groupMessage.findFirst({
-      where: { userId: viewer.userId },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    });
-    if (last && Date.now() - last.createdAt.getTime() < 2000) return "Slow down a little.";
+type NewFile = { name: string; mime: string; body: ReadableStream<Uint8Array> };
+
+/** Taille max d'un fichier envoyé par un membre (le coach : la grande limite). */
+const MEMBER_FILE_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * Écrire dans le groupe : un texte, ou un fichier.
+ * Un membre : au plus un texte toutes les 2 secondes (pas de rafale) ; les fichiers partent un par un.
+ */
+export async function postGroupMessage(viewer: GroupViewer, body: string, file?: NewFile): Promise<GroupMessage | string> {
+  const userId = "userId" in viewer ? viewer.userId : null;
+  if (!file) {
+    if (userId) {
+      const last = await prisma.groupMessage.findFirst({
+        where: { userId, fileName: null },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      });
+      if (last && Date.now() - last.createdAt.getTime() < 2000) return "Slow down a little.";
+    }
+    const row = await prisma.groupMessage.create({ data: { userId, body }, select: SELECT });
+    return toMessage(row, viewer);
   }
-  const row = await prisma.groupMessage.create({
-    data: { userId: "userId" in viewer ? viewer.userId : null, body },
-    select: SELECT,
-  });
-  return toMessage(row, viewer);
+  const id = randomUUID();
+  const name = cleanFileName(file.name);
+  const target = groupFilePath(id, name);
+  const size = await writeUpload(file.body, target, userId ? MEMBER_FILE_MAX_BYTES : undefined);
+  try {
+    const row = await prisma.groupMessage.create({
+      data: {
+        id,
+        userId,
+        body,
+        fileName: name,
+        fileMime: file.mime || "application/octet-stream",
+        fileSize: size,
+        fileKind: fileKindOf(name, file.mime),
+      },
+      select: SELECT,
+    });
+    return toMessage(row, viewer);
+  } catch (error) {
+    await rm(target, { force: true });
+    throw error;
+  }
 }
 
-/** Effacer un message : le sien, ou n'importe lequel pour le coach. */
+/** Le fichier joint d'un message du groupe (tout le club peut le voir). */
+export async function openGroupFile(id: string): Promise<{ path: string; size: number; mime: string; name: string } | null> {
+  const row = await prisma.groupMessage.findUnique({ where: { id }, select: { fileName: true, fileMime: true } });
+  if (!row?.fileName) return null;
+  const file = groupFilePath(id, row.fileName);
+  const info = await stat(file).catch(() => null);
+  if (!info) return null;
+  return { path: file, size: info.size, mime: row.fileMime ?? "application/octet-stream", name: row.fileName };
+}
+
+/** Effacer un message (et son fichier) : le sien, ou n'importe lequel pour le coach. */
 export async function deleteGroupMessage(viewer: GroupViewer, id: string): Promise<void> {
-  await prisma.groupMessage.deleteMany({
-    where: "coach" in viewer ? { id } : { id, userId: viewer.userId },
-  });
+  const where = "coach" in viewer ? { id } : { id, userId: viewer.userId };
+  const row = await prisma.groupMessage.findFirst({ where, select: { fileName: true } });
+  if (!row) return;
+  await prisma.groupMessage.deleteMany({ where });
+  if (row.fileName) await rm(groupFilePath(id, row.fileName), { force: true });
 }
