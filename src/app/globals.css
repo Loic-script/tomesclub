@@ -523,3 +523,14 @@ html.admin-chat-open .admin-bottom-nav {
   from { transform: translateY(30px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* La flèche du carrousel : un petit pas vers la droite, pour inviter à glisser. */
+@keyframes nudge-right {
+  0%, 70%, 100% { transform: translateX(0); }
+  80% { transform: translateX(3px); }
+  90% { transform: translateX(-1px); }
+}
+.rail-nudge-right { animation: nudge-right 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rail-nudge-right { animation: none; }
+}

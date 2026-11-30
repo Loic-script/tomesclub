@@ -51,7 +51,7 @@ export function EventsCarousel({ children }: { children: ReactNode }) {
   if (items.length === 1) return <div>{items[0]}</div>;
 
   return (
-    <div>
+    <div className="relative">
       <div
         ref={track}
         className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-1 no-scrollbar"
@@ -67,6 +67,10 @@ export function EventsCarousel({ children }: { children: ReactNode }) {
           </div>
         ))}
       </div>
+
+      {/* Les flèches : la carte suivante / précédente */}
+      {active > 0 && <ArrowButton side="left" onClick={() => goTo(active - 1)} />}
+      {active < items.length - 1 && <ArrowButton side="right" onClick={() => goTo(active + 1)} />}
 
       {/* Les points : où on est */}
       <div className="mt-3 flex items-center justify-center gap-1.5">
@@ -84,5 +88,31 @@ export function EventsCarousel({ children }: { children: ReactNode }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Une flèche ronde posée sur le bord du carrousel (la droite fait un petit pas pour inviter à glisser). */
+function ArrowButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const place = side === "right" ? "-right-1 sm:-right-3" : "-left-1 sm:-left-3";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={side === "right" ? "Next" : "Previous"}
+      className={`absolute top-[42%] z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[#1a1240]/80 text-white shadow-[0_10px_25px_-8px_rgba(0,0,0,0.8)] ring-1 ring-white/25 backdrop-blur-md transition hover:scale-110 hover:bg-[#1a1240] active:scale-95 ${place}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={side === "right" ? "rail-nudge-right size-5" : "size-5"}
+        aria-hidden
+      >
+        <path d={side === "right" ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6"} />
+      </svg>
+    </button>
   );
 }
