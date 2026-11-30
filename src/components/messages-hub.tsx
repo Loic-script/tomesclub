@@ -116,15 +116,14 @@ export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; o
 
   // ---------- La liste des discussions ----------
   return (
-    <div className={shell}>
-      <header className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-4 py-3">
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-lg font-bold text-white">Messages</span>
-          <span className="block text-[11px] text-white/50">Your chats in Tomes Club</span>
+    <div className={`relative ${shell}`}>
+      {/* Pas de titre : juste la croix pour fermer la fenêtre (bouton rond) */}
+      {onClose && (
+        <span className="absolute right-2 top-2 z-10">
+          <CloseButton onClick={onClose} />
         </span>
-        {onClose && <CloseButton onClick={onClose} />}
-      </header>
-      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+      )}
+      <ul className={`min-h-0 flex-1 space-y-1 overflow-y-auto p-2 ${onClose ? "pr-12" : ""}`}>
         <ConversationRow
           avatar={<CoachAvatar />}
           name="Coach Rindra"
