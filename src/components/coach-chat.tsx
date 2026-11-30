@@ -52,6 +52,7 @@ export function CoachChat() {
   }
 
   // Sur la page du chat de groupe, le bouton rond cacherait « Envoyer » : on ne le montre pas.
+  // Téléphone : jamais de bouton rond (la messagerie est dans le menu « Messages » du rail).
   const pathname = usePathname();
   if (pathname === "/group") return null;
 
@@ -61,7 +62,7 @@ export function CoachChat() {
         <section
           role="dialog"
           aria-label="Messages"
-          className="anim-pop fixed inset-x-3 bottom-4 z-50 sm:bottom-24 flex h-[min(70dvh,520px)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#22103a]/95 shadow-2xl shadow-black/50 backdrop-blur-xl sm:inset-x-auto sm:right-6 sm:w-[360px]"
+          className="anim-pop fixed inset-x-3 bottom-4 z-50 max-sm:!hidden sm:bottom-24 flex h-[min(70dvh,520px)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#22103a]/95 shadow-2xl shadow-black/50 backdrop-blur-xl sm:inset-x-auto sm:right-6 sm:w-[360px]"
         >
           {/* La messagerie : Coach ou Groupe Tomes Club */}
           <MessagesHub variant="panel" onClose={() => setOpen(false)} />
@@ -74,7 +75,7 @@ export function CoachChat() {
         onClick={toggle}
         aria-label={open ? "Close the chat" : unread > 0 ? `Messages: ${unread} new` : "Message the admin"}
         aria-expanded={open}
-        className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 size-14 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-xl shadow-black/40 ring-1 ring-white/25 transition duration-300 hover:scale-110 active:scale-95 sm:bottom-6 sm:right-6 ${
+        className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 size-14 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-xl shadow-black/40 ring-1 ring-white/25 transition duration-300 hover:scale-110 active:scale-95 sm:bottom-6 sm:right-6 max-sm:!hidden ${
           open ? "hidden sm:flex" : "flex"
         }`}
       >
