@@ -231,6 +231,32 @@ export async function countGroupUnread(viewer: GroupViewer): Promise<number> {
   });
 }
 
+/** Quelqu'un qui a lu le groupe, et jusqu'à quand (pour les « vu » sous les messages). userId null = le coach. */
+export type GroupReader = { userId: string | null; name: string; hasPhoto: boolean; readAt: string };
+
+/** Qui a lu le groupe et jusqu'à quand (les « vu »), sans la personne qui regarde. */
+export async function listGroupReaders(viewer: GroupViewer): Promise<GroupReader[]> {
+  const rows = await prisma.groupRead.findMany({
+    where: { reader: { not: readerOf(viewer) } },
+    orderBy: { readAt: "desc" },
+    take: 300,
+  });
+  const ids = rows.map((row) => row.reader).filter((id) => id !== "coach");
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, profile: { select: { firstName: true, lastName: true, photoType: true } } },
+  });
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return rows.flatMap((row): GroupReader[] => {
+    const readAt = row.readAt.toISOString();
+    if (row.reader === "coach") return [{ userId: null, name: "Coach Rindra", hasPhoto: false, readAt }];
+    const user = byId.get(row.reader);
+    if (!user) return [];
+    const name = user.profile ? `${user.profile.firstName} ${user.profile.lastName}`.trim() : user.name;
+    return [{ userId: user.id, name: name || user.name, hasPhoto: Boolean(user.profile?.photoType), readAt }];
+  });
+}
+
 /** Le groupe est ouvert : tout est lu (la pastille disparaît). */
 export async function markGroupRead(viewer: GroupViewer): Promise<void> {
   const reader = readerOf(viewer);

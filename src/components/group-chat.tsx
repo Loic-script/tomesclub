@@ -39,6 +39,14 @@ function withMyReaction(reactions: ReactionCount[], kind: string | null): Reacti
   }).filter((item) => item.count > 0);
 }
 
+/** Quelqu'un qui a lu le groupe jusqu'à readAt (les « vu »). userId null = le coach. */
+type GroupReader = { userId: string | null; name: string; hasPhoto: boolean; readAt: string };
+
+/** « 14:37 » aujourd'hui, sinon « Monday 1 December, 14:37 ». */
+function when(iso: string): string {
+  return new Date(iso).toDateString() === new Date().toDateString() ? time(iso) : `${day(iso)}, ${time(iso)}`;
+}
+
 /** Un fichier en train de partir (avec sa barre d'avancement). */
 type Upload = { id: number; name: string; progress: number; error: string | null };
 
@@ -69,6 +77,9 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
   const queue = useRef<Promise<void>>(Promise.resolve());
   // Le menu d'un message (réagir, copier, supprimer) : quel message, et où est sa bulle à l'écran
   const [menu, setMenu] = useState<{ id: string; rect: DOMRect } | null>(null);
+  // Les « vu » : qui a lu jusqu'où ; et le message dont l'admin regarde la liste « Seen by »
+  const [readers, setReaders] = useState<GroupReader[]>([]);
+  const [seenOf, setSeenOf] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -78,8 +89,11 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
       try {
         const response = await fetch(base, { cache: "no-store" });
         if (!response.ok) return;
-        const data = (await response.json()) as { messages?: GroupMessage[] };
-        if (alive && data.messages && startedAt === version.current) setMessages(data.messages);
+        const data = (await response.json()) as { messages?: GroupMessage[]; readers?: GroupReader[] };
+        if (alive && data.messages && startedAt === version.current) {
+          setMessages(data.messages);
+          setReaders(data.readers ?? []);
+        }
       } catch {
         // Pas de réseau : on réessaie au prochain tour.
       }
@@ -197,6 +211,18 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
   }
 
   const menuMessage = menu ? (messages?.find((item) => item.id === menu.id) ?? null) : null;
+  const seenMessage = seenOf ? (messages?.find((item) => item.id === seenOf) ?? null) : null;
+
+  // Les « vu » (comme Messenger) : chaque personne est montrée sous le dernier message qu'elle a lu.
+  const seenUnder = new Map<string, GroupReader[]>();
+  for (const reader of readers) {
+    let lastSeen: string | null = null;
+    for (const message of messages ?? []) {
+      if (message.createdAt > reader.readAt) break;
+      lastSeen = message.id;
+    }
+    if (lastSeen) seenUnder.set(lastSeen, [...(seenUnder.get(lastSeen) ?? []), reader]);
+  }
 
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -270,6 +296,9 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
                   onMenu={(rect) => setMenu({ id: message.id, rect })}
                   onReact={(kind) => react(message.id, kind)}
                 />
+                {seenUnder.has(message.id) && (
+                  <SeenRow readers={seenUnder.get(message.id) ?? []} onOpen={coach ? () => setSeenOf(message.id) : undefined} />
+                )}
               </div>
             );
           })
@@ -351,6 +380,19 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
           </button>
         </div>
       </div>
+
+      {/* Admin : la liste de ceux qui ont vu un message */}
+      {seenMessage && (
+        <SeenSheet
+          message={seenMessage}
+          readers={readers.filter(
+            (reader) =>
+              reader.readAt >= seenMessage.createdAt &&
+              (reader.userId === null ? !seenMessage.fromCoach : reader.userId !== seenMessage.userId),
+          )}
+          onClose={() => setSeenOf(null)}
+        />
+      )}
 
       {/* Le menu d'un message : réagir, copier, supprimer */}
       {menuMessage && menu && (
@@ -669,6 +711,133 @@ function MessageMenu({
         )}
       </div>
     </>,
+    document.body,
+  );
+}
+
+/** La photo de quelqu'un qui a lu (le logo pour le coach). */
+function ReaderAvatar({ reader, size }: { reader: GroupReader; size: string }) {
+  if (!reader.userId) {
+    // eslint-disable-next-line @next/next/no-img-element -- logo local
+    return <img src="/icons/icon-192.png" alt="" className={`${size} rounded-full`} />;
+  }
+  return <MemberAvatar userId={reader.userId} name={reader.name} hasPhoto={reader.hasPhoto} size={size} />;
+}
+
+/**
+ * Les petites photos « vu » sous un message (5 au plus, puis +N), alignées à droite.
+ * L'admin peut les toucher : la liste de ceux qui ont vu s'ouvre.
+ */
+function SeenRow({ readers, onOpen }: { readers: GroupReader[]; onOpen?: () => void }) {
+  const shown = readers.slice(0, 5);
+  const more = readers.length - shown.length;
+  const label = `Seen by ${readers.map((reader) => reader.name.split(" ")[0]).join(", ")}`;
+  const faces = (
+    <>
+      {shown.map((reader, index) => (
+        <span
+          key={reader.userId ?? "coach"}
+          className="anim-pop -ml-1 inline-flex rounded-full ring-2 ring-[#24123f] first:ml-0"
+          style={{ animationDelay: `${index * 50}ms` }}
+        >
+          <ReaderAvatar reader={reader} size="size-4" />
+        </span>
+      ))}
+      {more > 0 && <span className="ml-1 text-[10px] font-semibold text-white/50">+{more}</span>}
+    </>
+  );
+  return (
+    <div className="mt-1 flex justify-end pr-1">
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          title={label}
+          aria-label={`${label}. See the list`}
+          className="flex items-center rounded-full px-1.5 py-1 transition hover:scale-105 hover:bg-white/10 active:scale-95"
+        >
+          {faces}
+        </button>
+      ) : (
+        <span title={label} aria-label={label} className="flex items-center px-1.5 py-1">
+          {faces}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Admin : la liste « Seen by » d'un message (photo, nom, dernière visite, lien vers le profil). */
+function SeenSheet({ message, readers, onClose }: { message: GroupMessage; readers: GroupReader[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Seen by" className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center sm:p-4">
+      <div aria-hidden onClick={onClose} className="anim-fade absolute inset-0 bg-black/55 backdrop-blur-sm" />
+      <div className="anim-pop relative flex max-h-[75dvh] w-full max-w-sm flex-col overflow-hidden rounded-t-3xl bg-[#24123f] text-white shadow-2xl shadow-black/60 ring-1 ring-white/15 sm:rounded-3xl">
+        <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand shadow-lg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+              <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="2.8" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-bold">Seen by {readers.length}</span>
+            <span className="line-clamp-2 break-words text-[11px] text-white/50">
+              {message.body || (message.file ? `File: ${message.file.name}` : "")}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-5" aria-hidden>
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          {readers.length === 0 ? (
+            <li className="px-3 py-8 text-center text-sm text-white/50">Nobody has seen it yet.</li>
+          ) : (
+            readers.map((reader, index) => {
+              const row = (
+                <>
+                  <ReaderAvatar reader={reader} size="size-10" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-semibold">{reader.name}</span>
+                    <span className="block text-[11px] text-white/45">Last seen {when(reader.readAt)}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={reader.userId ?? "coach"} className="anim-rise" style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
+                  {reader.userId ? (
+                    <Link
+                      href={`/admin/members/${reader.userId}`}
+                      className="flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-white/[0.07]"
+                    >
+                      {row}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 rounded-2xl px-3 py-2">{row}</div>
+                  )}
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </div>
+    </div>,
     document.body,
   );
 }

@@ -4,6 +4,7 @@ import {
   deleteGroupMessage,
   groupViewerOf as viewer,
   lastGroupMessage,
+  listGroupReaders,
   listGroupMessages,
   markGroupRead,
   postGroupMessage,
@@ -12,7 +13,7 @@ import {
 
 // Le chat de groupe du club.
 // GET    /api/group?peek=1      → { last, unread } : l'aperçu et la pastille rouge (rien ne devient « lu »)
-// GET    /api/group             → les derniers messages (le groupe est ouvert : tout devient « lu »)
+// GET    /api/group             → les derniers messages + qui a lu jusqu'où (les « vu ») ; tout devient « lu »
 // POST   /api/group { body }    → écrire
 // PATCH  /api/group { id, kind } → réagir (kind null = enlever ma réaction)
 // DELETE /api/group?id=…        → effacer (le sien ; le coach : n'importe lequel)
@@ -26,8 +27,8 @@ export async function GET(request: Request) {
     const [last, unread] = await Promise.all([lastGroupMessage(who), countGroupUnread(who)]);
     return Response.json({ last, unread });
   }
-  const [messages] = await Promise.all([listGroupMessages(who), markGroupRead(who)]);
-  return Response.json({ messages });
+  const [messages, readers] = await Promise.all([listGroupMessages(who), listGroupReaders(who), markGroupRead(who)]);
+  return Response.json({ messages, readers });
 }
 
 export async function POST(request: Request) {
