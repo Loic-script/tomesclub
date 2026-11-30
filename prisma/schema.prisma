@@ -48,6 +48,8 @@ model User {
 
   // Les messages écrits dans le chat de groupe du club
   groupMessages GroupMessage[]
+  // « Je participe » aux salles programmées
+  roomRsvps     RoomRsvp[]
 
   // La discussion avec le coach (admin)
   coachMessages CoachMessage[]
@@ -524,6 +526,7 @@ model RoomRsvp {
   roomId    String
   room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@id([roomId, userId])

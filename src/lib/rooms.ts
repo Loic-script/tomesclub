@@ -431,9 +431,14 @@ export type ScheduledRoom = {
   maxParticipants: number | null;
   startsAt: string;
   hostName: string;
+  /** L'hôte (null = l'admin) et s'il a une photo */
+  hostId: string | null;
+  hostHasPhoto: boolean;
   isMine: boolean;
   going: number;
   imGoing: boolean;
+  /** Les participants (les 50 premiers) */
+  people: { id: string; name: string; hasPhoto: boolean }[];
 };
 
 /** Les salles programmées à venir (publiques), la plus proche d'abord. */
@@ -453,11 +458,22 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
       maxParticipants: true,
       scheduledFor: true,
       createdById: true,
-      createdBy: { select: { name: true, profile: { select: { firstName: true } } } },
+      createdBy: { select: { name: true, profile: { select: { firstName: true, photoType: true } } } },
       _count: { select: { rsvps: true } },
-      rsvps: { where: { userId: viewerId ?? "" }, select: { userId: true } },
+      rsvps: {
+        orderBy: { createdAt: "asc" },
+        take: 50,
+        select: { userId: true, user: { select: { name: true, profile: { select: { firstName: true, lastName: true, photoType: true } } } } },
+      },
     },
   });
+  const mine = viewerId
+    ? new Set(
+        (await prisma.roomRsvp.findMany({ where: { userId: viewerId, roomId: { in: rows.map((row) => row.id) } }, select: { roomId: true } })).map(
+          (row) => row.roomId,
+        ),
+      )
+    : new Set<string>();
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -468,10 +484,57 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
     maxParticipants: row.maxParticipants,
     startsAt: row.scheduledFor!.toISOString(),
     hostName: row.createdBy ? (row.createdBy.profile?.firstName ?? row.createdBy.name) : "Admin",
+    hostId: row.createdById,
+    hostHasPhoto: Boolean(row.createdBy?.profile?.photoType),
     isMine: viewerId !== null && row.createdById === viewerId,
     going: row._count.rsvps,
-    imGoing: row.rsvps.length > 0,
+    imGoing: mine.has(row.id),
+    people: row.rsvps.map((rsvp) => ({
+      id: rsvp.userId,
+      name: rsvp.user.profile ? `${rsvp.user.profile.firstName} ${rsvp.user.profile.lastName}`.trim() : rsvp.user.name,
+      hasPhoto: Boolean(rsvp.user.profile?.photoType),
+    })),
   }));
+}
+
+/** L'hôte annule sa salle programmée : les participants sont prévenus, la salle est supprimée. */
+export async function cancelScheduledRoom(roomId: string, userId: string): Promise<void> {
+  const room = await prisma.room.findFirst({
+    where: { id: roomId, createdById: userId, scheduledFor: { gt: new Date() } },
+    select: { id: true, name: true, scheduledFor: true, rsvps: { select: { userId: true } } },
+  });
+  if (!room) return;
+  await prisma.room.delete({ where: { id: room.id } });
+  await notifyMembers(
+    room.rsvps.map((rsvp) => rsvp.userId),
+    {
+      kind: "room",
+      title: `Cancelled: ${room.name.slice(0, 60)}`,
+      body: `The room planned for ${formatWhen(room.scheduledFor!)} was cancelled by the host.`,
+      link: "/rooms",
+    },
+    { always: true },
+  );
+}
+
+/** L'hôte commence sa salle programmée tout de suite : elle s'ouvre, les participants sont appelés. */
+export async function startScheduledRoomNow(roomId: string, userId: string): Promise<boolean> {
+  const room = await prisma.room.findFirst({
+    where: { id: roomId, createdById: userId, scheduledFor: { gt: new Date() } },
+    select: { id: true, name: true, maxParticipants: true, rsvps: { select: { userId: true } } },
+  });
+  if (!room) return false;
+  const now = new Date();
+  await prisma.room.update({ where: { id: room.id }, data: { scheduledFor: now, soonNotifiedAt: now, startNotifiedAt: now } });
+  await openLiveKitRoom(room.id, room.maxParticipants ?? MAX_PARTICIPANTS);
+  const people = room.rsvps.map((rsvp) => rsvp.userId);
+  await notifyMembers(
+    people,
+    { kind: "room", title: `${room.name.slice(0, 60)} is starting now`, body: "The host started early. Tap to join!", link: `/room/${room.id}` },
+    { always: true },
+  );
+  await ringMembers(people, { kind: "room", title: room.name.slice(0, 60), body: "The scheduled room is starting", link: `/room/${room.id}` });
+  return true;
 }
 
 /** « Je participe » / « je ne participe plus » à une salle programmée. */

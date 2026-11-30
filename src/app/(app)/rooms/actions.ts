@@ -5,7 +5,7 @@ import { isOwnProof } from "@/lib/payment-proofs";
 import { privateRoomPayment } from "@/lib/private-room-payment";
 import { privateModeFor } from "@/lib/private-rooms";
 import { readRoomForm } from "@/lib/room-form";
-import { createRoom, deleteRoomByHost, setRoomRsvp } from "@/lib/rooms";
+import { cancelScheduledRoom, createRoom, deleteRoomByHost, setRoomRsvp, startScheduledRoomNow } from "@/lib/rooms";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/session";
 
@@ -73,4 +73,28 @@ export async function rsvpRoomAction(roomId: string, going: boolean): Promise<vo
 export async function deleteRoomAction(roomId: string): Promise<void> {
   const user = await requireMember();
   await deleteRoomByHost(user.id, roomId);
+}
+
+/** L'hôte annule sa salle programmée. */
+export async function cancelScheduledRoomAction(roomId: string): Promise<void> {
+  const user = await requireMember();
+  if (typeof roomId !== "string") return;
+  await cancelScheduledRoom(roomId, user.id);
+  revalidatePath("/rooms");
+  revalidatePath("/home");
+}
+
+/** L'hôte commence sa salle programmée maintenant, puis y entre. */
+export async function startScheduledRoomNowAction(roomId: string): Promise<{ error: string } | void> {
+  const user = await requireMember();
+  if (typeof roomId !== "string") return { error: "Room not found." };
+  let ok = false;
+  try {
+    ok = await startScheduledRoomNow(roomId, user.id);
+  } catch (error) {
+    console.error("[startScheduledRoomNow]", error);
+    return { error: "Could not open the room. Is the video server running?" };
+  }
+  if (!ok) return { error: "This room can't be started." };
+  redirect(`/room/${roomId}`);
 }
