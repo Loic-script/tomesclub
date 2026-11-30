@@ -122,7 +122,7 @@ export function MessagesBoard({
                 groupOpen ? "bg-white/[0.12]" : "bg-white/[0.04] hover:bg-white/[0.08]"
               }`}
             >
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-md">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-xl shadow-black/40 ring-1 ring-white/25">
                 <GroupIcon className="size-5" />
               </span>
               <span className="min-w-0 flex-1">
@@ -196,7 +196,7 @@ export function MessagesBoard({
                   <path d="m15 6-6 6 6 6" />
                 </svg>
               </button>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-md">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-xl shadow-black/40 ring-1 ring-white/25">
                 <GroupIcon className="size-5" />
               </span>
               <span className="min-w-0 flex-1">

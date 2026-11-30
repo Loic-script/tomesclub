@@ -216,7 +216,7 @@ function CoachAvatar({ small = false }: { small?: boolean }) {
 
 function GroupAvatar({ small = false }: { small?: boolean }) {
   return (
-    <span className={`flex ${small ? "size-10" : "size-12"} shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-lg ring-2 ring-white/15`}>
+    <span className={`flex ${small ? "size-10" : "size-12"} shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-xl shadow-black/40 ring-1 ring-white/25`}>
       <GroupIcon className={small ? "size-5" : "size-6"} />
     </span>
   );

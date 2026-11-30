@@ -151,10 +151,8 @@ const ALL_TABS = [...TABS.slice(0, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)]
 function GroupNavIcon() {
   return (
     <svg {...iconProps}>
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />
-      <circle cx="9" cy="12" r="0.6" fill="currentColor" />
-      <circle cx="12.5" cy="12" r="0.6" fill="currentColor" />
-      <circle cx="16" cy="12" r="0.6" fill="currentColor" />
+      <path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5Z" />
+      <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
     </svg>
   );
 }
