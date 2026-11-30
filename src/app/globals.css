@@ -534,3 +534,27 @@ html.admin-chat-open .admin-bottom-nav {
 @media (prefers-reduced-motion: reduce) {
   .rail-nudge-right { animation: none; }
 }
+
+/* Accueil : les tuiles vivent doucement (lumière qui respire, reflet qui passe toutes les 7 s). */
+@keyframes tile-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+.tile-glow { animation: tile-glow 5s ease-in-out infinite; }
+@keyframes tile-shine {
+  0%, 72% { transform: translateX(-130%) skewX(-20deg); }
+  100% { transform: translateX(260%) skewX(-20deg); }
+}
+.tile-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  animation: tile-shine 7s ease-in-out infinite;
+  animation-delay: inherit;
+}
+.tile-live:hover .tile-glow { animation-duration: 2s; }
+@media (prefers-reduced-motion: reduce) {
+  .tile-glow, .tile-shine::after { animation: none; }
+}
