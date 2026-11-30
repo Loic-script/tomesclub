@@ -1,6 +1,7 @@
 import "server-only";
 import { EVENT_ROOM_PREFIX } from "@/lib/event-live";
 import { createRoomServiceClient } from "@/lib/livekit";
+import { notifyMembers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { ROOM_PREFIX } from "@/lib/rooms";
 
@@ -87,4 +88,20 @@ export async function removeParticipant(
   await createRoomServiceClient()
     .removeParticipant(livekitRoomName(kind, targetId), userId)
     .catch(() => undefined);
+
+  // La personne sait ce qui s'est passé (au lieu d'être juste coupée).
+  const name =
+    kind === "room"
+      ? (await prisma.room.findUnique({ where: { id: targetId }, select: { name: true } }))?.name
+      : (await prisma.event.findUnique({ where: { id: targetId }, select: { title: true } }))?.title;
+  await notifyMembers(
+    [userId],
+    {
+      kind: kind === "room" ? "room" : "event",
+      title: ban ? "You were removed and can't come back" : "You were removed by the host",
+      body: `${(name ?? (kind === "room" ? "The room" : "The live event")).slice(0, 60)}${ban ? " · You are banned from it." : " · You can join again later."}`,
+      link: kind === "room" ? "/rooms" : "/events",
+    },
+    { always: true },
+  );
 }

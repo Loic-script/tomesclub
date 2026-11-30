@@ -505,6 +505,12 @@ export async function cancelScheduledRoom(roomId: string, userId: string): Promi
   });
   if (!room) return;
   await prisma.room.delete({ where: { id: room.id } });
+  await notifyAdmin({
+    kind: "room",
+    title: `A scheduled room was cancelled: ${room.name.slice(0, 60)}`,
+    body: `It was planned for ${formatWhen(room.scheduledFor!)} · ${room.rsvps.length} people were going.`,
+    link: "/admin/rooms",
+  });
   await notifyMembers(
     room.rsvps.map((rsvp) => rsvp.userId),
     {
@@ -541,15 +547,26 @@ export async function startScheduledRoomNow(roomId: string, userId: string): Pro
 export async function setRoomRsvp(roomId: string, userId: string, going: boolean): Promise<void> {
   const room = await prisma.room.findFirst({
     where: { id: roomId, scheduledFor: { gt: new Date() }, isPrivate: false },
-    select: { id: true },
+    select: { id: true, name: true, createdById: true, scheduledFor: true },
   });
   if (!room) return;
   if (going) {
+    const already = await prisma.roomRsvp.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { userId: true } });
     await prisma.roomRsvp.upsert({
       where: { roomId_userId: { roomId, userId } },
       create: { roomId, userId },
       update: {},
     });
+    // Une nouvelle personne : l'hôte le sait
+    if (!already && room.createdById && room.createdById !== userId) {
+      const who = await prisma.profile.findUnique({ where: { userId }, select: { firstName: true } });
+      await notifyMembers([room.createdById], {
+        kind: "room",
+        title: `🙋 ${who?.firstName ?? "A member"} is going to your room`,
+        body: `${room.name.slice(0, 60)} · ${formatWhen(room.scheduledFor!)}`,
+        link: `/rooms#scheduled-${room.id}`,
+      });
+    }
   } else {
     await prisma.roomRsvp.deleteMany({ where: { roomId, userId } });
   }

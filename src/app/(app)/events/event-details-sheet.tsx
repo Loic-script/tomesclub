@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** Ce que la fenêtre montre d'un événement. */
@@ -114,25 +114,5 @@ export function EventDetailsSheet({
       </div>
     </div>,
     document.body,
-  );
-}
-
-/** Le petit bouton « See details » sous le titre d'une carte : ouvre la fenêtre (sans s'inscrire). */
-export function EventDetailsButton({ details }: { details: EventDetails }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1 text-xs font-semibold text-accent transition hover:text-white"
-      >
-        See details
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden>
-          <path d="m9 6 6 6-6 6" />
-        </svg>
-      </button>
-      {open && <EventDetailsSheet details={details} onClose={() => setOpen(false)} />}
-    </>
   );
 }
