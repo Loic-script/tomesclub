@@ -75,7 +75,7 @@ async function HomeDashboard() {
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
   const account = privateRoomPayment();
   // Les salles programmées à venir (les 3 plus proches)
-  const scheduled = await listScheduledRooms(user.id, 3);
+  const scheduled = await listScheduledRooms(user.id, 8);
   const scheduledActivities = await getActivityMap(scheduled.map((room) => room.activity));
 
   return (
@@ -196,8 +196,8 @@ async function HomeDashboard() {
 
         {/* Les salles programmées : compte à rebours et « Participate » */}
         {scheduled.length > 0 && (
-          <section className="anim-rise space-y-3" style={delay(320)}>
-            <div className="flex items-center justify-between px-1">
+          <section className="anim-rise" style={delay(320)}>
+            <div className="mb-2.5 flex items-center justify-between px-1">
               <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
                 {scheduled.length > 1 ? "Scheduled rooms" : "Scheduled room"}
               </h2>
@@ -205,21 +205,23 @@ async function HomeDashboard() {
                 See all ›
               </Link>
             </div>
-            {scheduled.map((room) => {
-              const activity = room.activity ? scheduledActivities.get(room.activity) : undefined;
-              return (
-                <ScheduledRoomCard
-                  key={room.id}
-                  room={{
-                    ...room,
-                    activityName: activity?.name ?? null,
-                    activityIcon: activity?.icon ?? null,
-                    levelLabel: levelLabel(room.level),
-                    whenLabel: formatWhen(new Date(room.startsAt)),
-                  }}
-                />
-              );
-            })}
+            <EventsCarousel>
+              {scheduled.map((room) => {
+                const activity = room.activity ? scheduledActivities.get(room.activity) : undefined;
+                return (
+                  <ScheduledRoomCard
+                    key={room.id}
+                    room={{
+                      ...room,
+                      activityName: activity?.name ?? null,
+                      activityIcon: activity?.icon ?? null,
+                      levelLabel: levelLabel(room.level),
+                      whenLabel: formatWhen(new Date(room.startsAt)),
+                    }}
+                  />
+                );
+              })}
+            </EventsCarousel>
           </section>
         )}
 

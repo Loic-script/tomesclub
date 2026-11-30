@@ -75,8 +75,9 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
           />
         </div>
 
-        {/* Les salles programmées : tout le monde les voit, et peut dire « je participe » */}
-        {scheduled.length > 0 && (
+        {/* Les salles programmées : tout le monde les voit, et peut dire « je participe »
+            (elles ne dépendent pas du serveur vidéo : elles s'affichent toujours) */}
+        {(
           <section className="anim-rise space-y-3" style={delay(220)}>
             <h2 className="flex items-center gap-2 px-1 font-display text-lg font-bold text-white">
               Scheduled
@@ -86,6 +87,17 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
               <p className="rounded-2xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30">
                 ✓ Your room is scheduled. Everyone was notified, and it opens by itself at the time.
               </p>
+            )}
+            {scheduled.length === 0 && (
+              <GlassCard className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl" aria-hidden>
+                  🗓️
+                </span>
+                <p className="text-sm text-white/65">
+                  No room scheduled yet. Tap <b className="text-white">Create a room</b>, then{" "}
+                  <b className="text-white">Schedule for later</b> to plan one.
+                </p>
+              </GlassCard>
             )}
             <ul className="space-y-3">
               {scheduled.map((room) => {
