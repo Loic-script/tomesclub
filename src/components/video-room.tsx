@@ -15,6 +15,7 @@ import { CallHeader, type RoomInfo } from "@/components/call-header";
 import { ModerationPanel, type ModerationConfig } from "@/components/moderation-panel";
 import { CaptionsOverlay, useLiveCaptions } from "@/components/live-captions";
 import { useNow } from "@/components/room-timer";
+import { TimeReminders } from "@/components/time-reminders";
 import { FilesDrawer, StageView, useStage } from "@/components/stage";
 import type { ActivityFileView } from "@/lib/file-kinds";
 
@@ -213,6 +214,9 @@ export function VideoRoom({
           )}
         </div>
       )}
+
+      {/* Les rappels : 2 min, 1 min, puis le grand compte à rebours des 20 dernières secondes */}
+      {!ending && <TimeReminders endsAt={endsAt} nowSeconds={now} />}
 
       {/* Le message de fin, juste avant de couper */}
       {ending && (

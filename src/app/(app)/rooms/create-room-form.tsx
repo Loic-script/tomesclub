@@ -191,6 +191,12 @@ function RoomOptions({
   const [durationText, setDurationText] = useState(String(DEFAULT_DURATION));
   const [people, setPeople] = useState(DEFAULT_PEOPLE);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
+  // Programmer pour plus tard : la date choisie (heure locale du téléphone)
+  const [scheduling, setScheduling] = useState(false);
+  const [when, setWhen] = useState("");
+  const whenIso = when ? new Date(when).toISOString() : "";
+  // Au plus tôt : dans 10 minutes (calculé une fois, à l'ouverture du formulaire)
+  const [minWhen] = useState(() => localInput(new Date(Date.now() + 10 * 60 * 1000)));
   // Les membres invités (salle privée)
   const [invited, setInvited] = useState<string[]>([]);
   const [inviteSearch, setInviteSearch] = useState("");
@@ -662,6 +668,24 @@ function RoomOptions({
         )}
       </div>
 
+      {/* ----- Programmer pour plus tard (salles publiques) ----- */}
+      {scheduling && visibility === "public" && (
+        <div className="anim-rise space-y-2 rounded-2xl bg-white/5 p-4 ring-1 ring-white/15">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-accent">When does it start?</p>
+          <input
+            type="datetime-local"
+            value={when}
+            min={minWhen}
+            onChange={(event) => setWhen(event.target.value)}
+            className={`${field} [color-scheme:dark]`}
+          />
+          <p className="text-xs text-white/55">
+            Everyone is notified now, then again when it starts. The room opens by itself at that time.
+          </p>
+        </div>
+      )}
+      <input type="hidden" name="scheduledFor" value={scheduling && visibility === "public" ? whenIso : ""} />
+
       <p aria-live="polite" className="min-h-5 text-sm text-amber-300">
         {error}
       </p>
@@ -670,17 +694,34 @@ function RoomOptions({
         disabled={
           pending ||
           !topic.trim() ||
+          (scheduling && visibility === "public" && !when) ||
           (visibility === "private" && invited.length === 0) ||
           (visibility === "private" && needsPayment && !paid)
         }
         className="neu-btn w-full rounded-full bg-brand px-5 py-3 font-bold text-white shadow-md disabled:opacity-60"
       >
         {pending
-          ? "Opening the room..."
+          ? scheduling ? "Scheduling..." : "Opening the room..."
           : visibility === "private" && privateMode === "approval"
             ? "Send to the admin for approval"
-            : "Confirm and open the room"}
+            : scheduling && visibility === "public"
+              ? "Schedule the room"
+              : "Confirm and open the room"}
       </button>
+      {/* L'autre bouton : programmer (ou revenir à « maintenant ») */}
+      {visibility === "public" && (
+        <button
+          type="button"
+          onClick={() => setScheduling((value) => !value)}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-white/5 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/20 transition hover:bg-white/10"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
+            <rect x="3.5" y="5" width="17" height="15" rx="3" />
+            <path d="M8 3v4M16 3v4M3.5 10h17M12 13.5v3l2 1" />
+          </svg>
+          {scheduling ? "Open it now instead" : "Schedule for later"}
+        </button>
+      )}
     </form>
   );
 }
@@ -783,4 +824,10 @@ function PlusIcon({ rotated }: { rotated: boolean }) {
       <path d="M12 5v14M5 12h14" />
     </svg>
   );
+}
+
+/** Une date au format du champ « datetime-local » (heure locale) : 2026-12-01T18:30 */
+function localInput(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

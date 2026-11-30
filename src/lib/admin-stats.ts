@@ -110,6 +110,7 @@ export async function loadDashboard(): Promise<DashboardData> {
         activity: true,
         isPrivate: true,
         durationMin: true,
+        scheduledFor: true,
         createdAt: true,
         createdBy: { select: { name: true } },
       },

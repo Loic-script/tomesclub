@@ -227,6 +227,13 @@ model Room {
   paymentProofId  String?
   /// Les membres invités par l hôte (salle privée)
   invites         RoomInvite[]
+  /// Salle programmée : elle commence à cette date (null = ouverte tout de suite)
+  scheduledFor    DateTime?
+  /// Rappel « commence dans 10 min » envoyé / annonce « ça commence » envoyée
+  soonNotifiedAt  DateTime?
+  startNotifiedAt DateTime?
+  /// Les membres qui ont dit « je participe »
+  rsvps           RoomRsvp[]
   createdAt       DateTime     @default(now())
 
   @@index([createdById])
@@ -507,4 +514,16 @@ model PushKey {
   createdAt  DateTime @default(now())
 
   @@map("push_key")
+}
+
+/// « Je participe » à une salle programmée.
+model RoomRsvp {
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_rsvp")
 }

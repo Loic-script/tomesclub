@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RoomWaiting } from "./room-waiting";
 import { countryCodeOf } from "@/lib/countries";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -20,6 +21,9 @@ import {
   ROOM_PREFIX,
   roomEndsAt,
   roomIsOver,
+  formatWhen,
+  openLiveKitRoom,
+  roomStartsLater,
 } from "@/lib/rooms";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireMember } from "@/lib/session";
@@ -151,8 +155,24 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
     );
   }
 
-  // Le temps choisi par l hôte est fini : la salle est fermée.
   await connection();
+  // Salle programmée, pas encore l'heure : le compte à rebours.
+  if (room.scheduledFor && roomStartsLater(room)) {
+    return (
+      <RoomWaiting
+        title={room.topic ?? room.name}
+        startsAt={room.scheduledFor.toISOString()}
+        whenLabel={formatWhen(room.scheduledFor)}
+        back={back}
+      />
+    );
+  }
+  // C'est l'heure : la salle vidéo est ouverte si le minuteur ne l'a pas encore fait.
+  if (room.scheduledFor) {
+    await openLiveKitRoom(room.id, room.maxParticipants ?? 20).catch(() => {});
+  }
+
+  // Le temps choisi par l hôte est fini : la salle est fermée.
   if (roomIsOver(room)) {
     // Personne n'a fermé la salle à temps : on la ferme et on la supprime maintenant.
     await closeRoom(room.id);

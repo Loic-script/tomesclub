@@ -50,7 +50,7 @@ export const DEFAULT_GUIDE: GuideStepData[] = [
   {
     icon: "rooms",
     title: "Rooms: talk in a group",
-    body: "Join an open room, or create your own: choose an activity, a theme and a duration (1 to 60 minutes). The host can show files (PDF, pictures) to everyone. A private room is only for the people you invite: everyone can create one, but it needs a payment by MVola and the admin's approval before it opens.",
+    body: "Join an open room, or create your own: choose an activity, a theme and a duration (1 to 60 minutes). The host can show files (PDF, pictures) to everyone. A private room is only for the people you invite: everyone can create one, but it needs a payment by MVola and the admin's approval before it opens. You can also schedule a public room for later: everyone sees it under Scheduled with a countdown, taps Participate to get a reminder, and the room opens by itself at the time.",
   },
   {
     icon: "calendar",
@@ -65,7 +65,7 @@ export const DEFAULT_GUIDE: GuideStepData[] = [
   {
     icon: "lock",
     title: "Stay until the end",
-    body: "This is very important: as soon as the countdown starts (in a call, a room or a live event), you can't leave: you stay until the time is up. The Leave button is hidden and comes back at the end. Before the countdown starts (for example, while you wait for the other person in a call), you can still leave. Tip: tap CC at the top to see English subtitles.",
+    body: "This is very important: as soon as the countdown starts (in a call, a room or a live event), you can't leave: you stay until the time is up. The Leave button is hidden and comes back at the end. You get a reminder when 2 minutes and 1 minute are left, then a big countdown for the last 20 seconds. Before the countdown starts (for example, while you wait for the other person in a call), you can still leave. Tip: tap CC at the top to see English subtitles.",
   },
   {
     icon: "users",

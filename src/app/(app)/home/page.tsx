@@ -10,6 +10,10 @@ import { delay, PageHeader } from "@/components/app-ui";
 import { MemberAvatar } from "@/components/member-avatar";
 import { EventCover } from "@/components/event-cover";
 import { EventsCarousel } from "./events-carousel";
+import { formatWhen, listScheduledRooms } from "@/lib/rooms";
+import { ScheduledRoomCard } from "../rooms/scheduled-room-card";
+import { getActivityMap } from "@/lib/activities";
+import { levelLabel } from "@/lib/room-activities";
 import { RegisterButton } from "../events/event-response-buttons";
 import { getEventRegistrations } from "@/lib/event-responses";
 import { formatEventPrice } from "@/lib/event-price";
@@ -70,6 +74,9 @@ async function HomeDashboard() {
   // Mes inscriptions aux prochains événements (pour le bouton Register), et le numéro MVola de l'admin
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
   const account = privateRoomPayment();
+  // Les salles programmées à venir (les 3 plus proches)
+  const scheduled = await listScheduledRooms(user.id, 3);
+  const scheduledActivities = await getActivityMap(scheduled.map((room) => room.activity));
 
   return (
     <>
@@ -184,6 +191,35 @@ async function HomeDashboard() {
                 );
               })}
             </EventsCarousel>
+          </section>
+        )}
+
+        {/* Les salles programmées : compte à rebours et « Participate » */}
+        {scheduled.length > 0 && (
+          <section className="anim-rise space-y-3" style={delay(320)}>
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+                {scheduled.length > 1 ? "Scheduled rooms" : "Scheduled room"}
+              </h2>
+              <Link href="/rooms" className="text-xs font-semibold text-white/60 transition hover:text-white">
+                See all ›
+              </Link>
+            </div>
+            {scheduled.map((room) => {
+              const activity = room.activity ? scheduledActivities.get(room.activity) : undefined;
+              return (
+                <ScheduledRoomCard
+                  key={room.id}
+                  room={{
+                    ...room,
+                    activityName: activity?.name ?? null,
+                    activityIcon: activity?.icon ?? null,
+                    levelLabel: levelLabel(room.level),
+                    whenLabel: formatWhen(new Date(room.startsAt)),
+                  }}
+                />
+              );
+            })}
           </section>
         )}
 

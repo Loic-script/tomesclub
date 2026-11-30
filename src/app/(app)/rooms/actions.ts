@@ -5,7 +5,8 @@ import { isOwnProof } from "@/lib/payment-proofs";
 import { privateRoomPayment } from "@/lib/private-room-payment";
 import { privateModeFor } from "@/lib/private-rooms";
 import { readRoomForm } from "@/lib/room-form";
-import { createRoom, deleteRoomByHost } from "@/lib/rooms";
+import { createRoom, deleteRoomByHost, setRoomRsvp } from "@/lib/rooms";
+import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/session";
 
 export type CreateRoomState = { error: string | null };
@@ -19,6 +20,18 @@ export async function createRoomAction(
 
   const input = await readRoomForm(formData);
   if (typeof input === "string") return { error: input };
+
+  // Programmer pour plus tard ? (au moins 5 minutes après maintenant, au plus 30 jours)
+  const rawWhen = String(formData.get("scheduledFor") ?? "").trim();
+  let scheduledFor: Date | null = null;
+  if (rawWhen) {
+    const when = new Date(rawWhen);
+    if (Number.isNaN(when.getTime())) return { error: "Please choose a valid date and time." };
+    if (when.getTime() < Date.now() + 4 * 60 * 1000) return { error: "Choose a time at least 5 minutes from now." };
+    if (when.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) return { error: "You can schedule a room up to 30 days ahead." };
+    if (input.isPrivate) return { error: "Private rooms can't be scheduled yet. Choose Public to schedule." };
+    scheduledFor = when;
+  }
 
   // Salle privée : verrouillée pour un simple membre ; Leader / Teacher → l'admin doit accepter.
   if (input.isPrivate && (await privateModeFor(user.id)) === "locked") {
@@ -36,14 +49,24 @@ export async function createRoomAction(
 
   let roomId: string;
   try {
-    const room = await createRoom(user.id, input, input.isPrivate);
+    const room = await createRoom(user.id, input, input.isPrivate, scheduledFor);
     roomId = room.id;
   } catch (error) {
     console.error("[createRoomAction]", error);
     return { error: "Could not create the room. Is the video server running?" };
   }
 
-  redirect(`/room/${roomId}`);
+  // Programmée : retour à la liste (la salle s'ouvrira à l'heure) ; sinon on y entre.
+  redirect(scheduledFor ? `/rooms?scheduled=${roomId}#scheduled-${roomId}` : `/room/${roomId}`);
+}
+
+/** « Participate » / « Not going » sur une salle programmée. */
+export async function rsvpRoomAction(roomId: string, going: boolean): Promise<void> {
+  const user = await requireMember();
+  if (typeof roomId !== "string") return;
+  await setRoomRsvp(roomId, user.id, Boolean(going));
+  revalidatePath("/rooms");
+  revalidatePath("/home");
 }
 
 /** Bouton "Delete" de l hôte : ferme la salle (tout le monde sort) et la supprime. */

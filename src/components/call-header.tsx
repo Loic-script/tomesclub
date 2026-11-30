@@ -55,8 +55,8 @@ export function CallHeader({
         </span>
 
         {room?.activityName && (
-          // L'activité et le thème, au milieu de la barre : un clic ouvre les détails
-          <div className="flex min-w-0 flex-1 justify-center">
+          // L'activité et le thème, au milieu de la barre (tablette, ordinateur) : un clic ouvre les détails
+          <div className="flex min-w-0 flex-1 justify-center max-sm:hidden">
             <button
               type="button"
               onClick={() => setShowDetails((value) => !value)}
@@ -138,6 +138,30 @@ export function CallHeader({
           ) : null}
         </span>
       </div>
+
+      {/* Téléphone : l'activité et le thème sur leur propre ligne, en entier (jamais lettre par lettre) */}
+      {room?.activityName && (
+        <button
+          type="button"
+          onClick={() => setShowDetails((value) => !value)}
+          disabled={!hasDetails}
+          aria-expanded={showDetails}
+          className="flex w-full items-center gap-2.5 border-t border-white/5 bg-white/[0.03] px-3 py-2 text-left sm:hidden"
+        >
+          {room.activityIcon && <ActivityIcon icon={room.activityIcon} className="size-5 shrink-0 text-accent" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-accent">{room.activityName}</span>
+            {room.theme && (
+              <span className="block break-words font-display text-sm font-semibold leading-snug text-white">{room.theme}</span>
+            )}
+          </span>
+          {hasDetails && (
+            <svg aria-hidden viewBox="0 0 24 24" className={`size-4 shrink-0 text-white/50 transition-transform ${showDetails ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          )}
+        </button>
+      )}
 
       {/* Les détails, seulement si on les ouvre */}
       {room && showDetails && (

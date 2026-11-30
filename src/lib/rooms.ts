@@ -38,16 +38,25 @@ export type OpenRoom = {
 export function roomEndsAt(room: {
   createdAt: Date;
   durationMin: number | null;
+  scheduledFor?: Date | null;
 }): number | null {
+  // Salle programmée : le temps commence à la date prévue.
+  const start = room.scheduledFor ?? room.createdAt;
   return room.durationMin
-    ? room.createdAt.getTime() + room.durationMin * 60 * 1000
+    ? start.getTime() + room.durationMin * 60 * 1000
     : null;
+}
+
+/** Salle programmée dont l'heure n'est pas encore arrivée ? (à appeler après connection()) */
+export function roomStartsLater(room: { scheduledFor?: Date | null }): boolean {
+  return Boolean(room.scheduledFor && room.scheduledFor.getTime() > Date.now());
 }
 
 /** Le temps de la salle est-il fini ? (à appeler après connection()) */
 export function roomIsOver(room: {
   createdAt: Date;
   durationMin: number | null;
+  scheduledFor?: Date | null;
 }): boolean {
   const end = roomEndsAt(room);
   return end !== null && Date.now() >= end;
@@ -137,6 +146,8 @@ export async function createRoom(
   creatorId: string | null,
   input: NewRoom,
   needsApproval = false,
+  /** Salle programmée : la date de début (null = ouverte tout de suite). */
+  scheduledFor: Date | null = null,
 ): Promise<{ id: string }> {
   const { name, topic, isPrivate } = input;
   const waiting = isPrivate && needsApproval;
@@ -157,6 +168,7 @@ export async function createRoom(
       paymentRef: input.paymentRef,
       paymentAmount: input.paymentAmount,
       paymentProofId: input.paymentProofId,
+      scheduledFor,
     },
     select: { id: true },
   });
@@ -173,7 +185,8 @@ export async function createRoom(
     });
   }
 
-  if (!waiting) {
+  // Salle programmée : la salle vidéo s'ouvrira à l'heure (voir startScheduledRooms).
+  if (!waiting && !scheduledFor) {
     try {
       await openLiveKitRoom(room.id, input.maxParticipants);
     } catch (error) {
@@ -193,8 +206,21 @@ export async function createRoom(
     : "Admin";
   const activity = await getActivity(input.activity);
 
+  // Une salle programmée : tout le monde est prévenu, avec la date.
+  if (!isPrivate && scheduledFor) {
+    await notifyAllMembers(
+      {
+        kind: "room",
+        title: `Scheduled room: ${name.slice(0, 60)}${activity ? ` · ${activity.name}` : ""}`,
+        body: `${host} · ${formatWhen(scheduledFor)}. Tap Participate to get a reminder!`,
+        link: `/rooms#scheduled-${room.id}`,
+      },
+      creatorId ?? undefined,
+    );
+  }
+
   // Une salle ouverte à tous : on prévient les membres (les salles privées, non).
-  if (!isPrivate) {
+  if (!isPrivate && !scheduledFor) {
     await notifyAllMembers(
       {
         kind: "room",
@@ -262,7 +288,9 @@ export async function createRoom(
       kind: "room",
       title: waiting
         ? `${host} asks to open a private room`
-        : `${host} opened a ${isPrivate ? "private " : ""}room`,
+        : scheduledFor
+          ? `${host} scheduled a room for ${formatWhen(scheduledFor)}`
+          : `${host} opened a ${isPrivate ? "private " : ""}room`,
       body: waiting
         ? "Accept or refuse it in Rooms."
         : [activity ? activity.name : null, topic].filter(Boolean).join(" · "),
@@ -317,6 +345,7 @@ export async function listOpenRooms(
       activity: true,
       format: true,
       durationMin: true,
+      scheduledFor: true,
       level: true,
       maxParticipants: true,
       createdAt: true,
@@ -380,6 +409,127 @@ export function getRoom(id: string) {
       isPrivate: true,
       pendingApproval: true,
       refusedAt: true,
+      scheduledFor: true,
     },
   });
+}
+
+/** « Saturday 28 November · 18:00 » (heure de Madagascar). */
+export function formatWhen(date: Date): string {
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Indian/Antananarivo" }).format(date);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Indian/Antananarivo" }).format(date);
+  return `${day} · ${time}`;
+}
+
+export type ScheduledRoom = {
+  id: string;
+  name: string;
+  topic: string | null;
+  activity: string | null;
+  level: string | null;
+  durationMin: number | null;
+  maxParticipants: number | null;
+  startsAt: string;
+  hostName: string;
+  isMine: boolean;
+  going: number;
+  imGoing: boolean;
+};
+
+/** Les salles programmées à venir (publiques), la plus proche d'abord. */
+export async function listScheduledRooms(viewerId: string | null, take = 20): Promise<ScheduledRoom[]> {
+  await connection();
+  const rows = await prisma.room.findMany({
+    where: { scheduledFor: { gt: new Date() }, isPrivate: false, pendingApproval: false },
+    orderBy: { scheduledFor: "asc" },
+    take,
+    select: {
+      id: true,
+      name: true,
+      topic: true,
+      activity: true,
+      level: true,
+      durationMin: true,
+      maxParticipants: true,
+      scheduledFor: true,
+      createdById: true,
+      createdBy: { select: { name: true, profile: { select: { firstName: true } } } },
+      _count: { select: { rsvps: true } },
+      rsvps: { where: { userId: viewerId ?? "" }, select: { userId: true } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    topic: row.topic,
+    activity: row.activity,
+    level: row.level,
+    durationMin: row.durationMin,
+    maxParticipants: row.maxParticipants,
+    startsAt: row.scheduledFor!.toISOString(),
+    hostName: row.createdBy ? (row.createdBy.profile?.firstName ?? row.createdBy.name) : "Admin",
+    isMine: viewerId !== null && row.createdById === viewerId,
+    going: row._count.rsvps,
+    imGoing: row.rsvps.length > 0,
+  }));
+}
+
+/** « Je participe » / « je ne participe plus » à une salle programmée. */
+export async function setRoomRsvp(roomId: string, userId: string, going: boolean): Promise<void> {
+  const room = await prisma.room.findFirst({
+    where: { id: roomId, scheduledFor: { gt: new Date() }, isPrivate: false },
+    select: { id: true },
+  });
+  if (!room) return;
+  if (going) {
+    await prisma.roomRsvp.upsert({
+      where: { roomId_userId: { roomId, userId } },
+      create: { roomId, userId },
+      update: {},
+    });
+  } else {
+    await prisma.roomRsvp.deleteMany({ where: { roomId, userId } });
+  }
+}
+
+/**
+ * Appelé chaque minute par le serveur (voir instrumentation) :
+ * 10 min avant → rappel aux participants ; à l'heure → la salle vidéo s'ouvre et ça sonne.
+ */
+export async function startScheduledRooms(): Promise<number> {
+  const now = new Date();
+  const soon = await prisma.room.findMany({
+    where: { scheduledFor: { gt: now, lte: new Date(now.getTime() + 10 * 60 * 1000) }, soonNotifiedAt: null },
+    select: { id: true, name: true, createdById: true, rsvps: { select: { userId: true } } },
+  });
+  for (const room of soon) {
+    await prisma.room.update({ where: { id: room.id }, data: { soonNotifiedAt: now } });
+    const people = [...room.rsvps.map((r) => r.userId), ...(room.createdById ? [room.createdById] : [])];
+    await notifyMembers(
+      people,
+      { kind: "room", title: `⏰ ${room.name.slice(0, 60)} starts in 10 minutes`, body: "Get ready: the room opens soon.", link: `/room/${room.id}` },
+      { always: true },
+    );
+  }
+
+  const due = await prisma.room.findMany({
+    where: { scheduledFor: { lte: now }, startNotifiedAt: null },
+    select: { id: true, name: true, createdById: true, maxParticipants: true, rsvps: { select: { userId: true } } },
+  });
+  for (const room of due) {
+    await prisma.room.update({ where: { id: room.id }, data: { startNotifiedAt: now } });
+    try {
+      await openLiveKitRoom(room.id, room.maxParticipants ?? MAX_PARTICIPANTS);
+    } catch (error) {
+      console.warn("[scheduled rooms] could not open", room.id, error);
+    }
+    const people = [...room.rsvps.map((r) => r.userId), ...(room.createdById ? [room.createdById] : [])];
+    await notifyMembers(
+      people,
+      { kind: "room", title: `${room.name.slice(0, 60)} is starting now`, body: "Tap to join the room.", link: `/room/${room.id}` },
+      { always: true },
+    );
+    await ringMembers(people, { kind: "room", title: room.name.slice(0, 60), body: "The scheduled room is starting", link: `/room/${room.id}` });
+  }
+  return soon.length + due.length;
 }

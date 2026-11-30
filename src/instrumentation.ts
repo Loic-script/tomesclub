@@ -1,7 +1,8 @@
 // Au démarrage du serveur Next.js (une fois) : toutes les 5 minutes, on envoie les rappels
 // des événements qui commencent dans 24 h (voir src/lib/event-reminders.ts).
 
-const EVERY_MS = 5 * 60_000;
+// Chaque minute : les salles programmées doivent s'ouvrir à l'heure.
+const EVERY_MS = 60_000;
 const FIRST_RUN_MS = 60_000;
 
 export function register() {

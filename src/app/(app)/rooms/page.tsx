@@ -9,7 +9,8 @@ import { delay, GlassCard, PageHeader } from "@/components/app-ui";
 import { RoomProgress, RoomTimeLeft } from "@/components/room-timer";
 import { getActivityMap, listActivities } from "@/lib/activities";
 import { levelLabel } from "@/lib/room-activities";
-import { listOpenRooms } from "@/lib/rooms";
+import { formatWhen, listOpenRooms, listScheduledRooms } from "@/lib/rooms";
+import { ScheduledRoomCard } from "./scheduled-room-card";
 import { requireMember } from "@/lib/session";
 import { CreateRoomForm } from "./create-room-form";
 import { DeleteRoomButton } from "./delete-room-button";
@@ -31,14 +32,17 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
   const user = await requireMember();
   // Ce menu est ouvert : sa pastille disparaît
   await markTabRead(user.id, "rooms");
-  const refused = (await searchParams).refused === "1";
-  const [rooms, activities, privateMode, members] = await Promise.all([
+  const params = await searchParams;
+  const refused = params.refused === "1";
+  const justScheduled = typeof params.scheduled === "string" ? params.scheduled : null;
+  const [rooms, activities, privateMode, members, scheduled] = await Promise.all([
     listOpenRooms(user.id),
     listActivities(),
     privateModeFor(user.id),
     listInvitableMembers(user.id),
+    listScheduledRooms(user.id),
   ]);
-  const activityByKey = await getActivityMap((rooms ?? []).map((room) => room.activity));
+  const activityByKey = await getActivityMap([...(rooms ?? []), ...scheduled].map((room) => room.activity));
 
   return (
     <>
@@ -70,6 +74,40 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
             payment={privateRoomPayment()}
           />
         </div>
+
+        {/* Les salles programmées : tout le monde les voit, et peut dire « je participe » */}
+        {scheduled.length > 0 && (
+          <section className="anim-rise space-y-3" style={delay(220)}>
+            <h2 className="flex items-center gap-2 px-1 font-display text-lg font-bold text-white">
+              Scheduled
+              <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-bold text-accent">{scheduled.length}</span>
+            </h2>
+            {justScheduled && (
+              <p className="rounded-2xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30">
+                ✓ Your room is scheduled. Everyone was notified, and it opens by itself at the time.
+              </p>
+            )}
+            <ul className="space-y-3">
+              {scheduled.map((room) => {
+                const activity = room.activity ? activityByKey.get(room.activity) : undefined;
+                return (
+                  <li key={room.id}>
+                    <ScheduledRoomCard
+                      highlight={room.id === justScheduled}
+                      room={{
+                        ...room,
+                        activityName: activity?.name ?? null,
+                        activityIcon: activity?.icon ?? null,
+                        levelLabel: levelLabel(room.level),
+                        whenLabel: formatWhen(new Date(room.startsAt)),
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <div className="anim-rise space-y-3" style={delay(280)}>
           <h2 className="px-1 font-display text-lg font-bold text-white">
