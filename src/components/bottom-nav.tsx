@@ -141,8 +141,22 @@ const ITEM =
 /** La liste des membres. */
 const MEMBERS_TAB = { href: "/members", label: "Members", icon: MembersIcon } as const;
 
-/** Tous les menus, dans l'ordre (Members après Events). */
-const ALL_TABS = [...TABS.slice(0, 4), MEMBERS_TAB, ...TABS.slice(4)];
+/** Le chat de groupe du club. */
+const GROUP_TAB = { href: "/group", label: "Group", icon: GroupNavIcon } as const;
+
+/** Tous les menus, dans l'ordre (Members et Group après Events). */
+const ALL_TABS = [...TABS.slice(0, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
+
+function GroupNavIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />
+      <circle cx="9" cy="12" r="0.6" fill="currentColor" />
+      <circle cx="12.5" cy="12" r="0.6" fill="currentColor" />
+      <circle cx="16" cy="12" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}
 
 function MembersIcon() {
   return (

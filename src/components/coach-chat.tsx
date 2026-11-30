@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChatThread } from "./chat-thread";
 
@@ -50,6 +51,10 @@ export function CoachChat() {
     setOpen((value) => !value);
     setUnread(0);
   }
+
+  // Sur la page du chat de groupe, le bouton rond cacherait « Envoyer » : on ne le montre pas.
+  const pathname = usePathname();
+  if (pathname === "/group") return null;
 
   return (
     <>

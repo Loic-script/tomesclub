@@ -78,7 +78,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </Suspense>
 
       {/* Le bouton rond en bas à droite : discuter avec le coach. */}
-      <CoachChat />
+      <Suspense fallback={null}>
+        <CoachChat />
+      </Suspense>
 
       {/* Un appel entrant (membre, salle privée, direct d'un événement) : la fenêtre qui sonne */}
       <IncomingCall />
