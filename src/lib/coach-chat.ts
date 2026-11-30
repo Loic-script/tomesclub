@@ -126,7 +126,7 @@ export async function sendMemberMessage(
   // Chaque message sonne chez l'admin (comme WhatsApp) ; la cloche n'en garde qu'un.
   pushToAdmin({
     kind: "message",
-    title: `💬 ${user.name}`,
+    title: `${user.name}`,
     body: messagePreview(body, message.file?.name),
     url: `/admin/messages?m=${user.id}`,
     tag: `chat:${user.id}`,
@@ -149,7 +149,7 @@ export async function sendCoachMessage(userId: string, body: string, file?: NewF
   const message = await createMessage(userId, true, body, file);
   pushToUsers([userId], {
     kind: "message",
-    title: "💬 Coach",
+    title: "Coach Rindra",
     body: messagePreview(body, message.file?.name),
     url: "/home",
     tag: "chat:coach",

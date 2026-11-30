@@ -1,5 +1,6 @@
 "use client";
 
+import { UiShare } from "@/components/ui-icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -111,7 +112,7 @@ export function InstallAppButton() {
           {isApple() ? (
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               <li>Open this page in <b className="text-white">Safari</b>.</li>
-              <li>Tap the <b className="text-white">Share</b> button <span aria-hidden>⬆️</span>.</li>
+              <li>Tap the <b className="text-white">Share</b> button <UiShare className="-mt-0.5 inline size-4" />.</li>
               <li>Choose <b className="text-white">Add to Home Screen</b>.</li>
             </ol>
           ) : (

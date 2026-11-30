@@ -1,5 +1,6 @@
 "use client";
 
+import { UiFolder } from "@/components/ui-icons";
 import Image from "next/image";
 import { ActivityIcon } from "@/components/activity-icon";
 import { useState } from "react";
@@ -107,7 +108,7 @@ export function CallHeader({
                 : "text-white/80 ring-white/25 hover:text-white hover:ring-white/50"
             }`}
           >
-            <span aria-hidden>📁</span>
+            <UiFolder className="size-4" />
             <span className="hidden sm:inline">Files</span>
             <span className="tabular-nums">{files.count}</span>
           </button>

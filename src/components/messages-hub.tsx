@@ -130,7 +130,7 @@ export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; o
           badge="Admin"
           preview={
             coach.last
-              ? `${coach.last.fromCoach ? "" : "You: "}${coach.last.body || (coach.last.fileName ? `📎 ${coach.last.fileName}` : "")}`
+              ? `${coach.last.fromCoach ? "" : "You: "}${coach.last.body || (coach.last.fileName ? `File: ${coach.last.fileName}` : "")}`
               : "Ask anything about English, the classes or the app"
           }
           time={coach.last ? shortTime(coach.last.createdAt) : null}

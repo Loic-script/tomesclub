@@ -1,3 +1,4 @@
+import { UiCalendar } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
 import { privateRoomPayment } from "@/lib/private-room-payment";
@@ -91,7 +92,7 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
             {scheduled.length === 0 && (
               <GlassCard className="flex items-center gap-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl" aria-hidden>
-                  🗓️
+                  <UiCalendar className="size-5 text-accent" />
                 </span>
                 <p className="text-sm text-white/65">
                   No room scheduled yet. Tap <b className="text-white">Create a room</b>, then{" "}

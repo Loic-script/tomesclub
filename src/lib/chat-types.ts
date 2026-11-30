@@ -37,7 +37,7 @@ export type Conversation = {
 /** Longueur maximum d'un message. */
 export const MAX_MESSAGE_LENGTH = 2000;
 
-/** Le texte court d'un message dans une liste : son texte, ou "📎 nom du fichier". */
+/** Le texte court d'un message dans une liste : son texte, ou "File: nom du fichier". */
 export function messagePreview(body: string, fileName: string | null | undefined): string {
-  return body || (fileName ? `📎 ${fileName}` : "");
+  return body || (fileName ? `File: ${fileName}` : "");
 }

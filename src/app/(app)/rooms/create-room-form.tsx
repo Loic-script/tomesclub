@@ -1,5 +1,6 @@
 "use client";
 
+import { UiDice } from "@/components/ui-icons";
 import { useActionState, useState, type ReactNode } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
 import { MvolaLogo, PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
@@ -272,7 +273,7 @@ function RoomOptions({
             onClick={surprise}
             className="rounded-full px-3 py-1 text-xs font-semibold text-accent ring-1 ring-accent/40 transition hover:bg-accent/10"
           >
-            🎲 Surprise me
+            <UiDice className="-mt-0.5 mr-1.5 inline size-4" />Surprise me
           </button>
         </div>
 

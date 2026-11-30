@@ -1,8 +1,9 @@
 "use client";
 
+import { UiFileKind, UiPaperclip } from "@/components/ui-icons";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatFile, type ChatMessage } from "@/lib/chat-types";
-import { fileEmoji, formatSize } from "@/lib/file-kinds";
+import { formatSize } from "@/lib/file-kinds";
 
 // Une discussion : les bulles + la zone pour écrire.
 // Utilisée par le membre (bouton flottant) et par l'admin (page Messages).
@@ -210,7 +211,7 @@ export function ChatThread({
       {/* Le cadre qui apparaît quand on glisse un fichier */}
       {dragging && (
         <div className="pointer-events-none absolute inset-2 z-10 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-[#22103a]/85 text-center backdrop-blur-sm">
-          <span className="text-3xl">📎</span>
+          <UiPaperclip className="size-8" />
           <p className="mt-2 font-semibold text-white">Drop to send</p>
           <p className="text-xs text-white/60">Photos, videos, documents...</p>
         </div>
@@ -272,7 +273,7 @@ export function ChatThread({
         {uploads.map((upload) => (
           <div key={upload.id} className="flex justify-end">
             <div className="w-56 max-w-[80%] rounded-2xl rounded-br-md bg-white/10 px-3.5 py-2.5 text-sm text-white">
-              <p className="break-words font-medium">📎 {upload.name}</p>
+              <p className="break-words font-medium"><UiPaperclip className="-mt-0.5 mr-1 inline size-4" />{upload.name}</p>
               {upload.error ? (
                 <div className="mt-1 flex items-center gap-2">
                   <p className="flex-1 text-xs text-red-300">{upload.error}</p>
@@ -370,7 +371,7 @@ function Attachment({ file, mine }: { file: ChatFile; mine: boolean }) {
           mine ? "bg-black/15 hover:bg-black/25" : "bg-white/10 hover:bg-white/15"
         }`}
       >
-        <span className="text-2xl">{fileEmoji(file.kind, file.name)}</span>
+        <UiFileKind kind={file.kind} name={file.name} className="size-7 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block break-words font-semibold">{file.name}</span>
           <span className={`block text-[11px] ${mine ? "text-white/75" : "text-white/50"}`}>

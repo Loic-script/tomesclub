@@ -1,8 +1,9 @@
 "use client";
 
+import { UiFileKind, UiHeadphones, UiSpeaker } from "@/components/ui-icons";
 import { RoomEvent, type RemoteParticipant, type Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fileEmoji, type ActivityFileView } from "@/lib/file-kinds";
+import { type ActivityFileView } from "@/lib/file-kinds";
 
 // "La scène" : l'hôte montre un fichier de l'activité (PowerPoint en PDF, PDF, photo,
 // vidéo, audio) à tout le monde. L'hôte contrôle (page, lecture, pause, avancer...),
@@ -136,7 +137,7 @@ export function StageView({
       {/* La barre du fichier */}
       <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-zinc-900/90 px-3 py-2">
         <span aria-hidden className="text-lg">
-          {fileEmoji(file.kind, file.name)}
+          <UiFileKind kind={file.kind} name={file.name} className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-semibold text-white">{file.name}</span>
@@ -187,7 +188,7 @@ export function StageView({
         {file.viewKind === "none" && (
           <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
             <span className="text-5xl" aria-hidden>
-              {fileEmoji(file.kind, file.name)}
+              <UiFileKind kind={file.kind} name={file.name} className="size-5" />
             </span>
             <p className="font-semibold text-white">{file.name}</p>
             <p className="max-w-xs text-sm text-white/55">This file can&apos;t be shown inside the call.</p>
@@ -418,7 +419,7 @@ function MediaViewer({
       {audioOnly ? (
         <>
           <span className="text-6xl" aria-hidden>
-            🎧
+            <UiHeadphones className="size-10" />
           </span>
           <p className="max-w-sm break-words text-sm font-semibold text-white">{name}</p>
           <audio ref={audio} src={url} controls={isHost} preload="auto" className="w-full max-w-md" />
@@ -445,7 +446,7 @@ function MediaViewer({
           }}
           className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-zinc-950 shadow-lg"
         >
-          🔊 Tap to hear the sound
+          <UiSpeaker className="-mt-0.5 mr-1.5 inline size-4" />Tap to hear the sound
         </button>
       )}
     </div>
@@ -517,7 +518,7 @@ export function FilesDrawer({
                     }`}
                   >
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xl">
-                      {fileEmoji(file.kind, file.name)}
+                      <UiFileKind kind={file.kind} name={file.name} className="size-5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-semibold text-white">{file.name}</span>

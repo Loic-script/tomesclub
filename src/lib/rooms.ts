@@ -562,7 +562,7 @@ export async function setRoomRsvp(roomId: string, userId: string, going: boolean
       const who = await prisma.profile.findUnique({ where: { userId }, select: { firstName: true } });
       await notifyMembers([room.createdById], {
         kind: "room",
-        title: `🙋 ${who?.firstName ?? "A member"} is going to your room`,
+        title: `${who?.firstName ?? "A member"} is going to your room`,
         body: `${room.name.slice(0, 60)} · ${formatWhen(room.scheduledFor!)}`,
         link: `/rooms#scheduled-${room.id}`,
       });
@@ -587,7 +587,7 @@ export async function startScheduledRooms(): Promise<number> {
     const people = [...room.rsvps.map((r) => r.userId), ...(room.createdById ? [room.createdById] : [])];
     await notifyMembers(
       people,
-      { kind: "room", title: `⏰ ${room.name.slice(0, 60)} starts in 10 minutes`, body: "Get ready: the room opens soon.", link: `/room/${room.id}` },
+      { kind: "room", title: `${room.name.slice(0, 60)} starts in 10 minutes`, body: "Get ready: the room opens soon.", link: `/room/${room.id}` },
       { always: true },
     );
   }

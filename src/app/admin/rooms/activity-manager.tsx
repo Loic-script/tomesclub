@@ -326,7 +326,7 @@ function ActivityForm({ activity, onDone }: { activity?: ManagedActivity; onDone
       <div className="mb-5 flex items-center gap-3">
         {/* L'aperçu de la tuile, comme dans le formulaire des membres */}
         <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-brand text-3xl shadow-lg shadow-brand/30">
-          {icon || "✨"}
+          <ActivityIcon icon={icon || "✨"} className="size-7 text-white" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">

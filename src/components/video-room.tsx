@@ -1,5 +1,6 @@
 "use client";
 
+import { UiAlarm, UiLock } from "@/components/ui-icons";
 import "@livekit/components-styles";
 import {
   LiveKitRoom,
@@ -203,7 +204,7 @@ export function VideoRoom({
         <div className="flex items-center justify-center gap-3 bg-white/[0.04] px-4 py-1.5">
           {leaveLocked && (
             <p className="flex items-center gap-1.5 text-center text-[11px] font-medium text-white/60">
-              <span aria-hidden>🔒</span>
+              <UiLock className="size-3.5" />
               Stay until the end: you can leave when the time is up.
             </p>
           )}
@@ -226,7 +227,7 @@ export function VideoRoom({
         >
           <div className="anim-rise rounded-3xl bg-zinc-900 px-8 py-6 text-center ring-1 ring-white/10">
             <p className="text-3xl" aria-hidden>
-              ⏰
+              <UiAlarm className="mx-auto size-10 text-accent" />
             </p>
             <p className="mt-2 font-display text-xl font-bold text-white">
               Time is up!

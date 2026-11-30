@@ -1,3 +1,4 @@
+import { UiAlarm, UiDoor, UiHourglass, UiLock } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { RoomWaiting } from "./room-waiting";
 import { countryCodeOf } from "@/lib/countries";
@@ -100,7 +101,7 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
         {/* La page se recharge toute seule : dès que l'admin accepte, l'appel s'ouvre. */}
         <AdminLiveRefresh seconds={5} />
         <p className="text-4xl" aria-hidden>
-          ⏳
+          <UiHourglass className="mx-auto size-10 text-accent" />
         </p>
         <h1 className="mt-3 font-display text-2xl font-bold text-white">
           {hosting ? "Waiting for the admin" : "This room is not open yet"}
@@ -141,7 +142,7 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
     return (
       <div className="m-auto max-w-sm px-6 text-center">
         <p className="text-4xl" aria-hidden>
-          🔒
+          <UiLock className="mx-auto size-10 text-accent" />
         </p>
         <h1 className="mt-3 font-display text-2xl font-bold text-white">This room is private</h1>
         <p className="mt-2 text-sm text-white/60">Only the people invited by the host can join.</p>
@@ -179,7 +180,7 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
     return (
       <div className="m-auto max-w-sm px-6 text-center">
         <p className="text-4xl" aria-hidden>
-          ⏰
+          <UiAlarm className="mx-auto size-10 text-accent" />
         </p>
         <h1 className="mt-3 font-display text-2xl font-bold text-white">This room has ended</h1>
         <p className="mt-2 text-sm text-white/60">
@@ -217,7 +218,7 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
       return (
         <div className="m-auto max-w-sm px-6 text-center">
           <p className="text-4xl" aria-hidden>
-            🚪
+            <UiDoor className="mx-auto size-10 text-accent" />
           </p>
           <h1 className="mt-3 font-display text-2xl font-bold text-white">This room is full</h1>
           <p className="mt-2 text-sm text-white/60">

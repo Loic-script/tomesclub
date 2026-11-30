@@ -1,5 +1,6 @@
 "use client";
 
+import { UiCheckCircle, UiShare } from "@/components/ui-icons";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { isApple, useInstallApp } from "@/components/install-app-button";
@@ -19,7 +20,7 @@ export function InstallPanel() {
     return (
       <div className="space-y-4">
         <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
-          ✅ Tomes Club is installed on this device.
+          <UiCheckCircle className="-mt-0.5 mr-1.5 inline size-4" />Tomes Club is installed on this device.
         </p>
         <Link href="/" className="block rounded-full bg-brand px-6 py-3.5 text-center text-sm font-bold text-white">
           Open Tomes Club
@@ -53,7 +54,7 @@ export function InstallPanel() {
           {apple ? (
             <ol className="list-decimal space-y-1.5 pl-5">
               <li>Open this page in <b>Safari</b>.</li>
-              <li>Tap the <b>Share</b> button <span aria-hidden>⬆️</span> at the bottom.</li>
+              <li>Tap the <b>Share</b> button <UiShare className="-mt-0.5 inline size-4" /> at the bottom.</li>
               <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
             </ol>
           ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { UiHourglass } from "@/components/ui-icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Countdown } from "@/components/countdown";
@@ -10,7 +11,7 @@ export function RoomWaiting({ title, startsAt, whenLabel, back }: { title: strin
   return (
     <div className="m-auto w-full max-w-sm px-6 text-center">
       <div className="anim-pop mx-auto flex size-20 items-center justify-center rounded-3xl bg-gradient-to-br from-accent to-brand text-4xl shadow-2xl shadow-brand/40">
-        ⏳
+        <UiHourglass className="size-10 text-white" />
       </div>
       <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent">Scheduled room</p>
       <h1 className="mt-1 break-words font-display text-2xl font-bold text-white">{title}</h1>

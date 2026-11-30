@@ -1,10 +1,11 @@
 "use client";
 
+import { UiFileKind, UiUpload, UiWarning } from "@/components/ui-icons";
 import { useRouter } from "next/navigation";
 import { ActivityIcon } from "@/components/activity-icon";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { fileEmoji, formatSize, type ActivityFileView } from "@/lib/file-kinds";
+import { formatSize, type ActivityFileView } from "@/lib/file-kinds";
 import { TrashIcon } from "../admin-icons";
 import { deleteActivityFileAction, retryConversionAction } from "./actions";
 
@@ -156,7 +157,7 @@ export function ActivityFilesDialog({
           {/* Pas de volume : les fichiers seraient perdus au prochain déploiement */}
           {!storageReady && (
             <div className="rounded-2xl bg-amber-400/10 p-4 text-xs leading-relaxed text-amber-100 ring-1 ring-amber-300/30">
-              <p className="font-bold text-amber-200">⚠️ Storage is not permanent yet</p>
+              <p className="font-bold text-amber-200"><UiWarning className="-mt-0.5 mr-1.5 inline size-4" />Storage is not permanent yet</p>
               <p className="mt-1">
                 Files are kept inside the app only and are deleted at the next deploy. In Mini Railway, add a
                 <strong> volume</strong> to the Tomes Club service (for example mounted on /data), then deploy again.
@@ -183,7 +184,7 @@ export function ActivityFilesDialog({
             }`}
           >
             <span className="text-3xl" aria-hidden>
-              📤
+              <UiUpload className="size-7" />
             </span>
             <span className="text-sm font-bold text-white">Drop files here or click to choose</span>
             <span className="max-w-sm text-xs text-white/50">
@@ -278,7 +279,7 @@ function FileRow({ file }: { file: ActivityFileView }) {
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/10">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xl">
-        {fileEmoji(file.kind, file.name)}
+        <UiFileKind kind={file.kind} name={file.name} className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
         <a

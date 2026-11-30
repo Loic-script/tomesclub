@@ -295,7 +295,7 @@ export function useLiveCaptions(room: Room) {
     if (problem) notice = problem;
     else if (!supported) notice = "Your browser can't caption your voice. Use Chrome or Edge.";
     else if (!micOn) notice = "Your microphone is off: your voice is not captioned.";
-    else if (active) notice = "🎙 Listening… speak in English";
+    else if (active) notice = "Listening… speak in English";
     else notice = "Starting captions…";
   }
 

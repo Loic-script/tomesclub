@@ -1,3 +1,4 @@
+import { UiCheckCircle, UiHourglass } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { endLiveIfOver } from "./actions";
 import { eventFilesKey } from "@/lib/event-price";
@@ -141,7 +142,7 @@ async function LiveEvent({
     return (
       <div className="m-auto max-w-sm px-6 text-center">
         <p className="text-4xl" aria-hidden>
-          {event.liveEndedAt ? "👋" : "⏳"}
+          {event.liveEndedAt ? <UiCheckCircle className="mx-auto size-10 text-accent" /> : <UiHourglass className="mx-auto size-10 text-accent" />}
         </p>
         <h1 className="mt-3 font-display text-2xl font-bold text-white">
           {event.liveEndedAt ? "This live has ended" : "Not started yet"}

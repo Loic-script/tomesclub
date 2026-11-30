@@ -1,3 +1,4 @@
+import { UiPhoneOff } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { countryCodeOf } from "@/lib/countries";
@@ -37,7 +38,7 @@ async function Room({ callId }: { callId: string }) {
   if (call.endedAt) {
     return (
       <div className="m-auto max-w-sm px-6 text-center">
-        <p className="text-4xl" aria-hidden>📵</p>
+        <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-white/10 text-accent"><UiPhoneOff className="size-8" /></span>
         <h1 className="mt-3 font-display text-2xl font-bold text-white">This call has ended</h1>
         <p className="mt-2 text-sm text-white/60">The call was declined, cancelled or is already over.</p>
         <Link href="/calls" className="mt-6 inline-block rounded-full bg-brand px-6 py-2.5 text-sm font-bold text-white">

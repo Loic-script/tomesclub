@@ -109,7 +109,7 @@ function blockedHelp(): string {
   if (isApple() && !standalone()) {
     return "On iPhone: first install the app (Share → Add to Home Screen), open it from its icon, then turn on notifications.";
   }
-  return "Notifications are blocked. Tap the lock 🔒 next to the address → Permissions → Notifications → Allow.";
+  return "Notifications are blocked. Tap the lock icon next to the address → Permissions → Notifications → Allow.";
 }
 
 /**

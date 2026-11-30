@@ -49,21 +49,6 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-/** Une petite icone par sorte (emoji). */
-export function fileEmoji(kind: string, name = ""): string {
-  const ext = extensionOf(name);
-  if (kind === "pdf") return "📕";
-  if (kind === "image") return "🖼️";
-  if (kind === "video") return "🎬";
-  if (kind === "audio") return "🎧";
-  if (kind === "office") {
-    if (["ppt", "pptx", "pps", "ppsx", "odp", "key"].includes(ext)) return "📊";
-    if (["xls", "xlsx", "ods", "csv"].includes(ext)) return "📈";
-    return "📝";
-  }
-  return "📎";
-}
-
 /** Un fichier tel que l ecran le recoit (dates en texte). */
 export type ActivityFileView = {
   id: string;

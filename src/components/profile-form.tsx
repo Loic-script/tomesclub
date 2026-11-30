@@ -1,5 +1,6 @@
 "use client";
 
+import { UiHourglass } from "@/components/ui-icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -440,7 +441,7 @@ export function ProfileForm({
                 </div>
                 {userType !== "member" && (
                   <p className="anim-dropdown mt-2.5 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
-                    <span aria-hidden>⏳</span>
+                    <UiHourglass className="size-4" />
                     {initial.userTypePending || userType !== initial.userType
                       ? "The admin will check your request. You stay a Member until it is accepted."
                       : "Confirmed by the admin."}

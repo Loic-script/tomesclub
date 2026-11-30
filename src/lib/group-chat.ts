@@ -79,7 +79,7 @@ export async function postGroupMessage(viewer: GroupViewer, body: string): Promi
       orderBy: { createdAt: "desc" },
       select: { createdAt: true },
     });
-    if (last && Date.now() - last.createdAt.getTime() < 2000) return "Slow down a little 🙂";
+    if (last && Date.now() - last.createdAt.getTime() < 2000) return "Slow down a little.";
   }
   const row = await prisma.groupMessage.create({
     data: { userId: "userId" in viewer ? viewer.userId : null, body },

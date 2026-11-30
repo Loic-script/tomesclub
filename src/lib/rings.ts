@@ -47,7 +47,7 @@ export async function ringMembers(
   // Ça sonne aussi sur le téléphone, même si l'application est fermée.
   pushToUsers(unique, {
     kind: "call",
-    title: `📞 ${ring.title}`,
+    title: ring.title,
     body: ring.body ?? "is calling you",
     url: ring.link,
     tag: ring.link,
