@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
 
@@ -147,7 +148,7 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
                     <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/60">{day(message.createdAt)}</span>
                   </p>
                 )}
-                <Bubble message={message} grouped={Boolean(sameSender)} canDelete={message.mine || coach} onDelete={() => remove(message.id)} />
+                <Bubble message={message} grouped={Boolean(sameSender)} canDelete={message.mine || coach} onDelete={() => remove(message.id)} profileBase={coach ? "/admin/members/" : "/members/"} />
               </div>
             );
           })
@@ -190,12 +191,17 @@ function Bubble({
   grouped,
   canDelete,
   onDelete,
+  profileBase,
 }: {
   message: GroupMessage;
   grouped: boolean;
   canDelete: boolean;
   onDelete: () => void;
+  /** Le début du lien vers un profil (« /members/ » ou « /admin/members/ ») */
+  profileBase: string;
 }) {
+  // Le profil de l'auteur (pas de profil pour le coach)
+  const profile = message.userId && !message.fromCoach ? `${profileBase}${message.userId}` : null;
   if (message.mine) {
     return (
       <div className={`group anim-rise flex justify-end ${grouped ? "" : "pt-2"}`}>
@@ -216,22 +222,34 @@ function Bubble({
           (message.fromCoach ? (
             // eslint-disable-next-line @next/next/no-img-element -- logo local
             <img src="/icons/icon-192.png" alt="" className="size-8 rounded-full ring-2 ring-accent/60" />
+          ) : profile ? (
+            <Link href={profile} aria-label={`See the profile of ${message.name}`} className="block rounded-full transition hover:scale-105 hover:ring-2 hover:ring-accent/60">
+              <MemberAvatar userId={message.userId ?? ""} name={message.name} hasPhoto={message.hasPhoto} size="size-8" />
+            </Link>
           ) : (
             <MemberAvatar userId={message.userId ?? ""} name={message.name} hasPhoto={message.hasPhoto} size="size-8" />
           ))}
       </span>
-      <div className="flex max-w-[78%] items-end gap-1.5">
+      <div className="flex max-w-[78%] flex-col">
+        {!grouped && (
+          <p className="mb-1 ml-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-white/60">
+            {profile ? (
+              <Link href={profile} className="transition hover:text-accent hover:underline">
+                {message.name}
+              </Link>
+            ) : (
+              message.name
+            )}
+            {message.fromCoach && <span className="rounded-full bg-accent px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wider text-navy">Coach</span>}
+          </p>
+        )}
+      <div className="flex items-end gap-1.5">
         <div className={`rounded-3xl rounded-bl-lg px-4 py-2.5 text-sm text-white shadow-md ${message.fromCoach ? "bg-[#2e3192]/70 ring-1 ring-accent/40" : "bg-white/10"}`}>
-          {!grouped && (
-            <p className="mb-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-accent">
-              {message.name}
-              {message.fromCoach && <span className="rounded-full bg-accent px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wider text-navy">Coach</span>}
-            </p>
-          )}
           <p className="whitespace-pre-line break-words">{message.body}</p>
           <p className="mt-0.5 text-[10px] text-white/50">{time(message.createdAt)}</p>
         </div>
         {canDelete && <DeleteButton onClick={onDelete} />}
+      </div>
       </div>
     </div>
   );
