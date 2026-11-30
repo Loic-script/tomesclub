@@ -8,7 +8,7 @@ import { MessagesBoard } from "./messages-board";
 export const metadata: Metadata = { title: "Messages · Admin" };
 
 // Page /admin/messages : discuter avec chaque membre.
-// /admin/messages?m=<id du membre> ouvre directement sa discussion.
+// /admin/messages?m=<id du membre> ouvre directement sa discussion ; ?group=1 ouvre le groupe (notifications).
 export default function AdminMessagesPage(props: PageProps<"/admin/messages">) {
   return (
     <>
@@ -25,6 +25,8 @@ export default function AdminMessagesPage(props: PageProps<"/admin/messages">) {
 
 async function Board({ searchParams }: { searchParams: PageProps<"/admin/messages">["searchParams"] }) {
   await requireAdmin();
-  const [{ m }, conversations] = await Promise.all([searchParams, listConversations()]);
-  return <MessagesBoard initial={conversations} initialUser={typeof m === "string" ? m : null} />;
+  const [{ m, group }, conversations] = await Promise.all([searchParams, listConversations()]);
+  return (
+    <MessagesBoard initial={conversations} initialUser={typeof m === "string" ? m : null} initialGroup={group === "1"} />
+  );
 }

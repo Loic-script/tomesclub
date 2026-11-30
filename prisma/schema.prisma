@@ -547,7 +547,31 @@ model GroupMessage {
   /// pdf | image | video | audio | office | other
   fileKind  String?
   createdAt DateTime @default(now())
+  reactions GroupReaction[]
 
   @@index([createdAt])
   @@map("group_message")
+}
+
+/// Une réaction à un message du groupe (like, love, haha, wow, sad). Une seule par personne et par message.
+model GroupReaction {
+  id        String       @id @default(cuid())
+  messageId String
+  message   GroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  /// Qui : l'id du membre, ou "coach"
+  reader    String
+  /// like | love | haha | wow | sad
+  kind      String
+  createdAt DateTime     @default(now())
+
+  @@unique([messageId, reader])
+  @@map("group_reaction")
+}
+
+/// Jusqu'où chacun a lu le groupe (la pastille rouge des messages pas lus). reader = l'id du membre, ou "coach".
+model GroupRead {
+  reader String   @id
+  readAt DateTime
+
+  @@map("group_read")
 }

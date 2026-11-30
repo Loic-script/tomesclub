@@ -174,7 +174,7 @@ function Badge({ count }: { count: number }) {
   return (
     <span
       aria-label={`${count} new`}
-      className="absolute -right-2.5 -top-2 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-navy ring-2 ring-[#2a1238]"
+      className="absolute -right-2.5 -top-2 flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-4 text-white ring-2 ring-[#2a1238]"
     >
       {count > 9 ? "9+" : count}
     </span>
@@ -186,7 +186,7 @@ function Badge({ count }: { count: number }) {
  * et toutes les 30 secondes (seulement si l onglet est visible).
  */
 /** Le menu et sa clé dans les pastilles (voir MEMBER_TAB_KINDS). */
-const TAB_KEY: Record<string, string> = { "/home": "home", "/calls": "calls", "/rooms": "rooms", "/events": "events" };
+const TAB_KEY: Record<string, string> = { "/home": "home", "/calls": "calls", "/rooms": "rooms", "/events": "events", "/group": "messages" };
 
 function useUnreadCount(pathname: string): { unread: number; tabs: Record<string, number> } {
   const [unread, setUnread] = useState(0);

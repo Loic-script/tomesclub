@@ -128,7 +128,7 @@ function RailEntry({ item, onPick }: { item: RailItem; onPick: () => void }) {
       <span className="relative">
         {item.icon}
         {!!item.badge && !item.active && (
-          <span className="absolute -right-2.5 -top-2 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-navy ring-2 ring-[#2a1238]">
+          <span className="absolute -right-2.5 -top-2 flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-4 text-white ring-2 ring-[#2a1238]">
             {item.badge > 9 ? "9+" : item.badge}
           </span>
         )}

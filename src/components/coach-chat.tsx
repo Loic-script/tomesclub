@@ -20,10 +20,13 @@ export function CoachChat() {
     const peek = async () => {
       if (document.visibilityState === "hidden") return;
       try {
-        const response = await fetch("/api/chat?peek=1", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { unread?: number };
-        if (alive) setUnread(data.unread ?? 0);
+        // Les messages pas lus : la discussion avec le coach + le groupe
+        const responses = await Promise.all(
+          ["/api/chat?peek=1", "/api/group?peek=1"].map((url) => fetch(url, { cache: "no-store" })),
+        );
+        if (responses.some((response) => !response.ok)) return;
+        const counts = (await Promise.all(responses.map((response) => response.json()))) as { unread?: number }[];
+        if (alive) setUnread(counts.reduce((sum, data) => sum + (data.unread ?? 0), 0));
       } catch {
         // Pas de réseau : on réessaie plus tard.
       }
@@ -90,7 +93,7 @@ export function CoachChat() {
           </svg>
         )}
         {!open && unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-brand shadow">
+          <span className="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow ring-2 ring-[#22103a]">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

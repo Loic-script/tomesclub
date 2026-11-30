@@ -7,20 +7,22 @@ import { requireMember } from "@/lib/session";
 export const metadata: Metadata = { title: "Messages" };
 
 // Page /group : la messagerie (Coach ou Groupe Tomes Club). Téléphone : menu « Messages » du rail.
-export default function MessagesPage() {
+// /group?open=group ouvre directement le groupe (lien des notifications) ; ?open=coach la discussion avec le coach.
+export default function MessagesPage(props: PageProps<"/group">) {
   return (
     <Suspense fallback={<p className="pt-20 text-center text-white/60">Loading...</p>}>
-      <MessagesHome />
+      <MessagesHome searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function MessagesHome() {
+async function MessagesHome({ searchParams }: { searchParams: PageProps<"/group">["searchParams"] }) {
   await requireMember();
+  const { open } = await searchParams;
   return (
     <>
       <PageHeader eyebrow="Community" title="Messages" subtitle="Talk with the coach or with the whole club." members={false} />
-      <MessagesHub variant="page" />
+      <MessagesHub variant="page" initialOpen={open === "group" || open === "coach" ? open : null} />
     </>
   );
 }

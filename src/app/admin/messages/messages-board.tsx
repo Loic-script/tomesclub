@@ -24,9 +24,12 @@ function shortTime(iso: string): string {
 export function MessagesBoard({
   initial,
   initialUser,
+  initialGroup = false,
 }: {
   initial: Conversation[];
   initialUser: string | null;
+  /** Ouvrir tout de suite le groupe (lien d'une notification) */
+  initialGroup?: boolean;
 }) {
   const [conversations, setConversations] = useState(initial);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -34,8 +37,9 @@ export function MessagesBoard({
   );
   const [search, setSearch] = useState("");
   // Le groupe Tomes Club (1re ligne de la liste)
-  const [groupOpen, setGroupOpen] = useState(false);
-  const groupLast = useGroupLast(true);
+  const [groupOpen, setGroupOpen] = useState(initialGroup);
+  const { last: groupLast, unread: groupUnread } = useGroupLast(true, groupOpen);
+  const groupFresh = groupUnread > 0 && !groupOpen;
 
   // La liste se met à jour toute seule (nouveaux messages, pastilles).
   useEffect(() => {
@@ -130,8 +134,16 @@ export function MessagesBoard({
                   <span className="min-w-0 flex-1 break-words text-sm font-bold text-white">Tomes Club community</span>
                   {groupLast && <span className="shrink-0 text-[10px] text-white/40">{shortTime(groupLast.createdAt)}</span>}
                 </span>
-                <span className="mt-0.5 block break-words text-xs text-white/55">
-                  {groupLast ? `${groupLast.mine ? "You" : groupLast.name.split(" ")[0]}: ${groupLast.body}` : "The group chat of the whole club"}
+                <span className="mt-0.5 flex items-start gap-2">
+                  {/* Un aperçu court (2 lignes, puis « … ») : le message entier se lit dans le groupe */}
+                  <span className={`line-clamp-2 min-w-0 flex-1 break-words text-xs ${groupFresh ? "font-semibold text-white" : "text-white/55"}`}>
+                    {groupLast ? `${groupLast.mine ? "You" : groupLast.name.split(" ")[0]}: ${groupLast.body}` : "The group chat of the whole club"}
+                  </span>
+                  {groupFresh && (
+                    <span className="anim-pop mt-0.5 flex min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(239,68,68,0.65)]">
+                      {groupUnread > 9 ? "9+" : groupUnread}
+                    </span>
+                  )}
                 </span>
               </span>
             </button>

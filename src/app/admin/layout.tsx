@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { isAdmin } from "@/lib/admin";
 import { countAdminUnread, countAdminUnreadByTab } from "@/lib/admin-notifications";
 import { countUnreadForCoach } from "@/lib/coach-chat";
+import { countGroupUnread } from "@/lib/group-chat";
 import { adminSignOut } from "../(auth)/admin/login/actions";
 import { LogoutIcon } from "./admin-icons";
 import { AdminBottomLinks, AdminLiveRefresh, AdminSideLinks, type AdminBadges } from "./admin-nav";
@@ -94,7 +95,8 @@ async function loadBadges(): Promise<AdminBadges> {
   if (!(await isAdmin())) return { inbox: 0, messages: 0, overview: 0, members: 0, rooms: 0, events: 0 };
   const [inbox, messages, tabs] = await Promise.all([
     countAdminUnread(),
-    countUnreadForCoach(),
+    // Messages : les discussions des membres + le groupe, pas lus
+    countUnreadForCoach().then(async (coach) => coach + (await countGroupUnread({ coach: true }))),
     countAdminUnreadByTab(),
   ]);
   return { inbox, messages, ...tabs };

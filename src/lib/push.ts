@@ -123,6 +123,17 @@ export function pushToUsers(userIds: string[], payload: PushPayload): void {
     .catch((error) => console.warn("[push] members:", error));
 }
 
+/** Envoie une notification push à tous les membres, sauf un (celui qui écrit). */
+export function pushToAllMembers(exceptUserId: string | null, payload: PushPayload): void {
+  void prisma.pushSubscription
+    .findMany({
+      where: { admin: false, userId: exceptUserId ? { not: exceptUserId } : { not: null } },
+      select: PUSH_SELECT,
+    })
+    .then((rows) => send(rows, payload))
+    .catch((error) => console.warn("[push] all members:", error));
+}
+
 /** Envoie une notification push sur les appareils de l'admin. */
 export function pushToAdmin(payload: PushPayload): void {
   void prisma.pushSubscription

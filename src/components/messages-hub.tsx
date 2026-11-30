@@ -6,40 +6,37 @@ import { GroupChat, GroupIcon, useGroupLast } from "@/components/group-chat";
 
 type CoachPreview = { unread: number; last: { body: string; fileName: string | null; fromCoach: boolean; createdAt: string } | null };
 
-const SEEN_KEY = "tc-group-seen";
-
 /** « 14:37 » aujourd'hui, sinon « 13 Nov ». */
 function shortTime(iso: string): string {
   const date = new Date(iso);
   const today = new Date().toDateString() === date.toDateString();
   return new Intl.DateTimeFormat("en-GB", today ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }).format(date);
 }
-
-function readSeen(): number {
-  try {
-    return Number(localStorage.getItem(SEEN_KEY) ?? 0);
-  } catch {
-    return 0;
-  }
-}
-
 /**
  * La messagerie : la liste des discussions (comme Messenger), puis la discussion choisie.
  *  - « Coach Rindra » : la discussion privée avec l'admin ;
  *  - « Tomes Club community » : le groupe de tout le club.
  * variant « panel » : dans la fenêtre du bouton rond (ordinateur) ; « page » : la page Messages (téléphone).
+ * initialOpen : ouvrir tout de suite une discussion (lien d'une notification).
  */
-export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; onClose?: () => void }) {
-  const [open, setOpen] = useState<"coach" | "group" | null>(null);
+export function MessagesHub({
+  variant,
+  onClose,
+  initialOpen = null,
+}: {
+  variant: "page" | "panel";
+  onClose?: () => void;
+  initialOpen?: "coach" | "group" | null;
+}) {
+  const [open, setOpen] = useState<"coach" | "group" | null>(initialOpen);
   const [coach, setCoach] = useState<CoachPreview>({ unread: 0, last: null });
-  const group = useGroupLast();
-  const [seen, setSeen] = useState(0);
+  // L'aperçu du groupe et ses messages pas lus (relus tout de suite quand on revient à la liste)
+  const { last: group, unread: groupUnread } = useGroupLast(false, open);
 
   // L'aperçu de la discussion avec le coach (sans la marquer « lue »)
   useEffect(() => {
     let alive = true;
     const load = async () => {
-      if (alive) setSeen(readSeen());
       if (document.visibilityState === "hidden") return;
       try {
         const response = await fetch("/api/chat?peek=1", { cache: "no-store" });
@@ -58,16 +55,6 @@ export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; o
     };
   }, [open]);
 
-  // Le groupe est ouvert : tout est « vu »
-  const groupAt = group ? new Date(group.createdAt).getTime() : 0;
-  useEffect(() => {
-    if (open !== "group" || !groupAt) return;
-    try {
-      localStorage.setItem(SEEN_KEY, String(groupAt));
-    } catch {}
-  }, [open, groupAt]);
-
-  const groupNew = Boolean(group && !group.mine && open !== "group" && groupAt > seen);
   const shell =
     variant === "page"
       ? "flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:-mb-4 max-sm:h-dvh max-sm:min-h-0 max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)] max-sm:ring-0"
@@ -146,18 +133,18 @@ export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; o
           badge="Group"
           preview={group ? `${group.mine ? "You" : group.name.split(" ")[0]}: ${group.body}` : "Say hello to the whole club!"}
           time={group ? shortTime(group.createdAt) : null}
-          unread={groupNew ? -1 : 0}
-          onOpen={() => {
-            setSeen(groupAt);
-            setOpen("group");
-          }}
+          unread={groupUnread}
+          onOpen={() => setOpen("group")}
         />
       </ul>
     </div>
   );
 }
 
-/** Une ligne de la liste : photo, nom, dernier message, heure, pastille (unread -1 = un point). */
+/**
+ * Une ligne de la liste : photo, nom, heure, un aperçu court du dernier message (2 lignes au plus, puis « … » :
+ * le message entier se lit dans la discussion), et la pastille rouge des messages pas lus.
+ */
 function ConversationRow({
   avatar,
   name,
@@ -175,7 +162,7 @@ function ConversationRow({
   unread: number;
   onOpen: () => void;
 }) {
-  const fresh = unread !== 0;
+  const fresh = unread > 0;
   return (
     <li>
       <button
@@ -187,26 +174,27 @@ function ConversationRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className={`min-w-0 flex-1 break-words text-[15px] text-white ${fresh ? "font-bold" : "font-semibold"}`}>{name}</span>
+            {time && <span className={`shrink-0 text-[10px] ${fresh ? "font-bold text-red-300" : "text-white/40"}`}>{time}</span>}
             <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/60">{badge}</span>
           </span>
-          <span className="mt-0.5 flex items-center gap-2">
-            <span className={`min-w-0 flex-1 break-words text-xs ${fresh ? "font-semibold text-white" : "text-white/55"}`}>
+          <span className="mt-0.5 flex items-start gap-2">
+            <span className={`line-clamp-2 min-w-0 flex-1 break-words text-xs ${fresh ? "font-semibold text-white" : "text-white/55"}`}>
               {preview}
-              {time && <span className="text-white/40"> · {time}</span>}
             </span>
-            {unread > 0 && (
-              <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-navy">
+            {fresh && (
+              <span
+                aria-label={`${unread} unread`}
+                className="anim-pop mt-0.5 flex min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(239,68,68,0.65)]"
+              >
                 {unread > 9 ? "9+" : unread}
               </span>
             )}
-            {unread < 0 && <span aria-label="New messages" className="size-2.5 shrink-0 rounded-full bg-accent shadow-[0_0_10px_rgba(247,148,74,0.9)]" />}
           </span>
         </span>
       </button>
     </li>
   );
 }
-
 function CoachAvatar({ small = false }: { small?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- logo local

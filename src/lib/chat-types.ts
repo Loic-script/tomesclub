@@ -34,6 +34,12 @@ export type Conversation = {
   unread: number;
 };
 
+/** Les réactions possibles à un message du groupe (des icônes dessinées, jamais d'emoji). */
+export const REACTION_KINDS = ["like", "love", "haha", "wow", "sad"] as const;
+
+/** Une réaction sous un message : combien de personnes, et si j'en fais partie. */
+export type ReactionCount = { kind: string; count: number; mine: boolean };
+
 /** Longueur maximum d'un message. */
 export const MAX_MESSAGE_LENGTH = 2000;
 

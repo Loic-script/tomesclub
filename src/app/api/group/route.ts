@@ -1,16 +1,33 @@
-import { cleanGroupText, deleteGroupMessage, groupViewerOf as viewer, listGroupMessages, postGroupMessage } from "@/lib/group-chat";
+import {
+  cleanGroupText,
+  countGroupUnread,
+  deleteGroupMessage,
+  groupViewerOf as viewer,
+  lastGroupMessage,
+  listGroupMessages,
+  markGroupRead,
+  postGroupMessage,
+  reactToGroupMessage,
+} from "@/lib/group-chat";
 
 // Le chat de groupe du club.
-// GET  /api/group           → les derniers messages
-// POST /api/group { body }  → écrire
-// DELETE /api/group?id=…    → effacer (le sien ; le coach : n'importe lequel)
+// GET    /api/group?peek=1      → { last, unread } : l'aperçu et la pastille rouge (rien ne devient « lu »)
+// GET    /api/group             → les derniers messages (le groupe est ouvert : tout devient « lu »)
+// POST   /api/group { body }    → écrire
+// PATCH  /api/group { id, kind } → réagir (kind null = enlever ma réaction)
+// DELETE /api/group?id=…        → effacer (le sien ; le coach : n'importe lequel)
 // ?as=coach : depuis l'espace admin (session admin), on écrit en tant que coach.
 // Les fichiers : POST /api/group/files (voir à côté).
 
 export async function GET(request: Request) {
   const who = await viewer(request);
   if (!who) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  return Response.json({ messages: await listGroupMessages(who) });
+  if (new URL(request.url).searchParams.has("peek")) {
+    const [last, unread] = await Promise.all([lastGroupMessage(who), countGroupUnread(who)]);
+    return Response.json({ last, unread });
+  }
+  const [messages] = await Promise.all([listGroupMessages(who), markGroupRead(who)]);
+  return Response.json({ messages });
 }
 
 export async function POST(request: Request) {
@@ -22,6 +39,15 @@ export async function POST(request: Request) {
   const result = await postGroupMessage(who, body);
   if (typeof result === "string") return Response.json({ error: result }, { status: 429 });
   return Response.json({ message: result });
+}
+
+export async function PATCH(request: Request) {
+  const who = await viewer(request);
+  if (!who) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const data = (await request.json().catch(() => null)) as { id?: unknown; kind?: unknown } | null;
+  if (typeof data?.id !== "string") return Response.json({ error: "No message." }, { status: 400 });
+  await reactToGroupMessage(who, data.id, typeof data.kind === "string" ? data.kind : null);
+  return Response.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {

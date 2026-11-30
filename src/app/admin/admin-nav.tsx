@@ -65,7 +65,7 @@ export function AdminSideLinks({ badges }: { badges: AdminBadges }) {
             </span>
             <span className="flex-1">{tab.label}</span>
             {unread > 0 && (
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand">
+              <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
                 {unread > 99 ? "99+" : unread}
               </span>
             )}
@@ -122,7 +122,7 @@ function SignOutTab() {
 
 function Dot({ count }: { count: number }) {
   return (
-    <span className="absolute right-[18%] top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-navy">
+    <span className="absolute right-[18%] top-1 flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-4 text-white">
       {count > 9 ? "9+" : count}
     </span>
   );
