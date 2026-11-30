@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChatThread } from "./chat-thread";
+import { MessagesHub } from "./messages-hub";
 
 // Le bouton rond qui flotte en bas à droite de l'espace membre :
 // il ouvre la discussion avec le coach. Une pastille montre les messages pas lus.
@@ -61,33 +60,11 @@ export function CoachChat() {
       {open && (
         <section
           role="dialog"
-          aria-label="Chat with the admin"
+          aria-label="Messages"
           className="anim-pop fixed inset-x-3 bottom-4 z-50 sm:bottom-24 flex h-[min(70dvh,520px)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#22103a]/95 shadow-2xl shadow-black/50 backdrop-blur-xl sm:inset-x-auto sm:right-6 sm:w-[360px]"
         >
-          <header className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-4 py-3">
-            <Image src="/logo.png" alt="" width={38} height={38} className="rounded-full ring-2 ring-white/20" />
-            <div className="min-w-0 flex-1">
-              <p className="break-words font-display text-base font-bold text-white">Admin</p>
-              <p className="break-words text-[11px] text-white/50">Tomes Club · ask anything</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close the chat"
-              className="flex size-9 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5" aria-hidden>
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </header>
-          <ChatThread
-            getUrl="/api/chat"
-            postUrl="/api/chat"
-            uploadUrl="/api/chat/files"
-            side="member"
-            emptyText="Say hello to the admin! Ask a question about English, the classes or the app."
-          />
+          {/* La messagerie : Coach ou Groupe Tomes Club */}
+          <MessagesHub variant="panel" onClose={() => setOpen(false)} />
         </section>
       )}
 

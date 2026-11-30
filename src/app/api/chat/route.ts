@@ -5,6 +5,7 @@ import {
   markReadByMember,
   sendMemberMessage,
 } from "@/lib/coach-chat";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 
 // La discussion du membre connecté avec le coach.
@@ -16,7 +17,15 @@ export async function GET(request: Request) {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   if (new URL(request.url).searchParams.has("peek")) {
-    return Response.json({ unread: await countUnreadForMember(user.id) });
+    const [unread, last] = await Promise.all([
+      countUnreadForMember(user.id),
+      prisma.coachMessage.findFirst({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        select: { body: true, fileName: true, fromCoach: true, createdAt: true },
+      }),
+    ]);
+    return Response.json({ unread, last });
   }
   await markReadByMember(user.id);
   return Response.json({ messages: await listThread(user.id) });

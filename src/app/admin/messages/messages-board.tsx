@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ChatThread } from "@/components/chat-thread";
+import { GroupChat, GroupIcon, useGroupLast } from "@/components/group-chat";
 import { MemberAvatar } from "@/components/member-avatar";
 import type { ChatMessage, Conversation } from "@/lib/chat-types";
 import { ChatIcon, SearchIcon } from "../admin-icons";
@@ -32,6 +33,9 @@ export function MessagesBoard({
     initialUser && initial.some((item) => item.userId === initialUser) ? initialUser : null,
   );
   const [search, setSearch] = useState("");
+  // Le groupe Tomes Club (1re ligne de la liste)
+  const [groupOpen, setGroupOpen] = useState(false);
+  const groupLast = useGroupLast(true);
 
   // La liste se met à jour toute seule (nouveaux messages, pastilles).
   useEffect(() => {
@@ -57,7 +61,7 @@ export function MessagesBoard({
   const selected = conversations.find((item) => item.userId === selectedId) ?? null;
 
   // Téléphone : une conversation ouverte prend tout l'écran (la barre du bas se cache).
-  const chatOpen = selected !== null;
+  const chatOpen = selected !== null || groupOpen;
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("admin-chat-open", chatOpen);
@@ -90,7 +94,7 @@ export function MessagesBoard({
     // Téléphone : la discussion prend tout l'écran (le haut de la page est caché, la barre du bas reste par-dessus).
     <div data-chat-board className="neu anim-rise -mx-4 -mb-32 -mt-6 max-sm:-mb-4 grid h-dvh min-h-[440px] overflow-hidden max-lg:!border-0 sm:-mx-6 lg:mx-0 lg:-mb-8 lg:mt-0 lg:h-[calc(100dvh-6.5rem)] lg:grid-cols-[320px_1fr] lg:rounded-3xl">
       {/* ----- La liste des membres ----- */}
-      <aside className={`min-h-0 flex-col border-white/10 lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
+      <aside className={`min-h-0 flex-col border-white/10 lg:flex lg:border-r ${chatOpen ? "hidden" : "flex"}`}>
         <div className="p-3">
           <label className="neu-inset flex items-center gap-2 rounded-full px-4 py-2.5">
             <SearchIcon className="size-4 text-white/50" />
@@ -105,6 +109,33 @@ export function MessagesBoard({
           </label>
         </div>
         <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-28 max-sm:pb-3 lg:pb-3">
+          {/* 1re ligne : le groupe Tomes Club (tout le club) */}
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(null);
+                setGroupOpen(true);
+              }}
+              aria-current={groupOpen ? "true" : undefined}
+              className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left ring-1 ring-accent/25 transition ${
+                groupOpen ? "bg-white/[0.12]" : "bg-white/[0.04] hover:bg-white/[0.08]"
+              }`}
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-md">
+                <GroupIcon className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 break-words text-sm font-bold text-white">Tomes Club community</span>
+                  {groupLast && <span className="shrink-0 text-[10px] text-white/40">{shortTime(groupLast.createdAt)}</span>}
+                </span>
+                <span className="mt-0.5 block break-words text-xs text-white/55">
+                  {groupLast ? `${groupLast.mine ? "You" : groupLast.name.split(" ")[0]}: ${groupLast.body}` : "The group chat of the whole club"}
+                </span>
+              </span>
+            </button>
+          </li>
           {visible.length === 0 && <li className="px-3 py-8 text-center text-sm text-white/50">No member found.</li>}
           {visible.map((item) => {
             const active = item.userId === selectedId;
@@ -113,6 +144,7 @@ export function MessagesBoard({
                 <button
                   type="button"
                   onClick={() => {
+                    setGroupOpen(false);
                     setSelectedId(item.userId);
                     setConversations((list) =>
                       list.map((row) => (row.userId === item.userId ? { ...row, unread: 0 } : row)),
@@ -150,8 +182,31 @@ export function MessagesBoard({
       </aside>
 
       {/* ----- La discussion ----- */}
-      <section className={`min-h-0 min-w-0 flex-col max-lg:pb-[env(safe-area-inset-bottom)] lg:flex ${selected ? "flex" : "hidden"}`}>
-        {selected ? (
+      <section className={`min-h-0 min-w-0 flex-col max-lg:pb-[env(safe-area-inset-bottom)] lg:flex ${chatOpen ? "flex" : "hidden"}`}>
+        {groupOpen ? (
+          <>
+            <header className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-3 py-3 sm:px-4">
+              <button
+                type="button"
+                onClick={() => setGroupOpen(false)}
+                aria-label="Back to the list"
+                className="flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-md">
+                <GroupIcon className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-display text-base font-bold text-white">Tomes Club community</span>
+                <span className="block text-[11px] text-white/45">Everyone reads it · you write as Coach Rindra</span>
+              </span>
+            </header>
+            <GroupChat coach bare />
+          </>
+        ) : selected ? (
           <>
             <header className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-3 py-3 sm:px-4">
               <button

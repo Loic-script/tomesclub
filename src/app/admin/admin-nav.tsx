@@ -24,7 +24,6 @@ const TABS = [
   { href: "/admin/rooms", label: "Rooms", icon: RoomIcon, exact: false, badge: "rooms" },
   { href: "/admin/events", label: "Events", icon: CalendarIcon, exact: false, badge: "events" },
   { href: "/admin/messages", label: "Messages", icon: ChatIcon, exact: false, badge: "messages" },
-  { href: "/admin/group", label: "Group", icon: GroupTabIcon, exact: false, badge: null },
   { href: "/admin/notifications", label: "Inbox", icon: BellIcon, exact: false, badge: "inbox" },
   { href: "/admin/guide", label: "Guide", icon: BookIcon, exact: false, badge: null },
 ] as const;
@@ -193,16 +192,4 @@ export function AdminLiveRefresh({ seconds = 30 }: { seconds?: number }) {
     return () => clearInterval(timer);
   }, [router, seconds]);
   return null;
-}
-
-/** L'onglet « Group » : le chat de groupe du club. */
-function GroupTabIcon({ className = "size-5" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />
-      <circle cx="9" cy="12" r="0.6" fill="currentColor" />
-      <circle cx="12.5" cy="12" r="0.6" fill="currentColor" />
-      <circle cx="16" cy="12" r="0.6" fill="currentColor" />
-    </svg>
-  );
 }

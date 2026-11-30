@@ -23,7 +23,7 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long",
  * Mes messages à droite (dégradé orange), les autres à gauche avec leur photo et leur nom ;
  * le coach a un badge. Les nouveaux messages arrivent toutes les 4 secondes.
  */
-export function GroupChat({ coach = false }: { coach?: boolean }) {
+export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /** Sans cadre ni en-tête (dans la messagerie) */ bare?: boolean }) {
   const base = coach ? "/api/group?as=coach" : "/api/group";
   const [messages, setMessages] = useState<GroupMessage[] | null>(null);
   const [text, setText] = useState("");
@@ -103,8 +103,15 @@ export function GroupChat({ coach = false }: { coach?: boolean }) {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:h-[calc(100dvh-5.5rem)] max-sm:rounded-none max-sm:ring-0 lg:h-[calc(100dvh-10rem)]">
+    <div
+      className={
+        bare
+          ? "flex min-h-0 flex-1 flex-col"
+          : "flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:h-[calc(100dvh-5.5rem)] max-sm:rounded-none max-sm:ring-0 lg:h-[calc(100dvh-10rem)]"
+      }
+    >
       {/* L'en-tête du groupe */}
+      {!bare && (
       <header className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-4 py-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-brand text-white shadow-lg">
           <GroupIcon />
@@ -114,6 +121,7 @@ export function GroupChat({ coach = false }: { coach?: boolean }) {
           <span className="block text-xs text-white/55">Everyone in the club · say hello in English!</span>
         </span>
       </header>
+      )}
 
       {/* Les messages */}
       <div
@@ -259,4 +267,33 @@ export function GroupIcon({ className = "size-5" }: { className?: string }) {
       <circle cx="16" cy="12" r="0.6" fill="currentColor" />
     </svg>
   );
+}
+
+export type GroupPreview = { name: string; body: string; createdAt: string; mine: boolean } | null;
+
+/** Le dernier message du groupe (pour la liste des discussions), relu toutes les 10 secondes. */
+export function useGroupLast(coach = false): GroupPreview {
+  const [last, setLast] = useState<GroupPreview>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch(coach ? "/api/group?as=coach" : "/api/group", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = (await response.json()) as { messages?: GroupMessage[] };
+        const message = data.messages?.[data.messages.length - 1];
+        if (alive) setLast(message ? { name: message.name, body: message.body, createdAt: message.createdAt, mine: message.mine } : null);
+      } catch {
+        // Pas de réseau : on réessaie au prochain tour.
+      }
+    };
+    void load();
+    const timer = setInterval(load, 10_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [coach]);
+  return last;
 }

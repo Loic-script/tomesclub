@@ -86,7 +86,8 @@ export function BottomNav({ guideSteps = [] }: { guideSteps?: GuideStepData[] })
       <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl max-sm:hidden">
         <nav aria-label="Main" className="neu nav-glass rounded-full p-2">
           <ul className="flex items-center justify-between gap-1">
-            {ALL_TABS.map((tab) => (
+            {/* Tablette, ordinateur : pas de « Messages » ici, c'est le bouton rond en bas à droite */}
+            {ALL_TABS.filter((tab) => tab.href !== "/group").map((tab) => (
               <li key={tab.href} className="flex-1">
                 {renderTab(tab)}
               </li>
@@ -142,7 +143,7 @@ const ITEM =
 const MEMBERS_TAB = { href: "/members", label: "Members", icon: MembersIcon } as const;
 
 /** Le chat de groupe du club. */
-const GROUP_TAB = { href: "/group", label: "Group", icon: GroupNavIcon } as const;
+const GROUP_TAB = { href: "/group", label: "Messages", icon: GroupNavIcon } as const;
 
 /** Tous les menus, dans l'ordre (Members et Group après Events). */
 const ALL_TABS = [...TABS.slice(0, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
