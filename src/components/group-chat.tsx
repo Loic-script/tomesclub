@@ -134,13 +134,7 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
       >
         {messages === null ? (
           <p className="py-10 text-center text-sm text-white/50">Loading…</p>
-        ) : messages.length === 0 ? (
-          <div className="py-12 text-center">
-            <p className="text-4xl" aria-hidden>👋</p>
-            <p className="mt-2 font-semibold text-white">Be the first to say hello!</p>
-            <p className="mt-1 text-sm text-white/55">Everyone in the club can read this chat.</p>
-          </div>
-        ) : (
+        ) : messages.length === 0 ? null : (
           messages.map((message, index) => {
             const previous = messages[index - 1];
             const newDay = !previous || day(previous.createdAt) !== day(message.createdAt);

@@ -70,7 +70,7 @@ export function MessagesHub({ variant, onClose }: { variant: "page" | "panel"; o
   const groupNew = Boolean(group && !group.mine && open !== "group" && groupAt > seen);
   const shell =
     variant === "page"
-      ? "flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:h-[calc(100dvh-5.5rem)] max-sm:rounded-none max-sm:ring-0"
+      ? "flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-[linear-gradient(180deg,rgba(36,18,63,0.92),rgba(45,11,34,0.92))] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:-mb-4 max-sm:h-dvh max-sm:min-h-0 max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)] max-sm:ring-0"
       : "flex min-h-0 flex-1 flex-col";
 
   // ---------- Une discussion ouverte ----------
