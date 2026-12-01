@@ -5,6 +5,7 @@ import {
   groupViewerOf as viewer,
   lastGroupMessage,
   listGroupReaders,
+  listReactionPeople,
   listGroupMessages,
   markGroupRead,
   postGroupMessage,
@@ -15,6 +16,7 @@ import {
 // GET    /api/group?peek=1      → { last, unread } : l'aperçu et la pastille rouge (rien ne devient « lu »)
 // GET    /api/group             → les derniers messages + qui a lu jusqu'où (les « vu ») ; tout devient « lu »
 // POST   /api/group { body }    → écrire
+// GET    /api/group?reactions=… → qui a réagi à ce message
 // PATCH  /api/group { id, kind } → réagir (kind null = enlever ma réaction)
 // DELETE /api/group?id=…        → effacer (le sien ; le coach : n'importe lequel)
 // ?as=coach : depuis l'espace admin (session admin), on écrit en tant que coach.
@@ -23,6 +25,9 @@ import {
 export async function GET(request: Request) {
   const who = await viewer(request);
   if (!who) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  // ?reactions=<id du message> : qui a réagi (tout le club peut le voir)
+  const reactionsOf = new URL(request.url).searchParams.get("reactions");
+  if (reactionsOf) return Response.json({ people: await listReactionPeople(who, reactionsOf) });
   if (new URL(request.url).searchParams.has("peek")) {
     const [last, unread] = await Promise.all([lastGroupMessage(who), countGroupUnread(who)]);
     return Response.json({ last, unread });

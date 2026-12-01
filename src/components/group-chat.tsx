@@ -80,6 +80,8 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
   // Les « vu » : qui a lu jusqu'où ; et le message dont l'admin regarde la liste « Seen by »
   const [readers, setReaders] = useState<GroupReader[]>([]);
   const [seenOf, setSeenOf] = useState<string | null>(null);
+  // Le message dont on regarde « qui a réagi »
+  const [reactionsOf, setReactionsOf] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -212,6 +214,7 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
 
   const menuMessage = menu ? (messages?.find((item) => item.id === menu.id) ?? null) : null;
   const seenMessage = seenOf ? (messages?.find((item) => item.id === seenOf) ?? null) : null;
+  const reactionsMessage = reactionsOf ? (messages?.find((item) => item.id === reactionsOf) ?? null) : null;
 
   // Les « vu » (comme Messenger) : chaque personne est montrée sous le dernier message qu'elle a lu.
   const seenUnder = new Map<string, GroupReader[]>();
@@ -294,7 +297,7 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
                   grouped={Boolean(sameSender)}
                   profileBase={coach ? "/admin/members/" : "/members/"}
                   onMenu={(rect) => setMenu({ id: message.id, rect })}
-                  onReact={(kind) => react(message.id, kind)}
+                  onShowReactions={() => setReactionsOf(message.id)}
                 />
                 {seenUnder.has(message.id) && (
                   <SeenRow readers={seenUnder.get(message.id) ?? []} onOpen={coach ? () => setSeenOf(message.id) : undefined} />
@@ -381,6 +384,17 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
         </div>
       </div>
 
+      {/* Qui a réagi à un message (tout le monde peut le voir) */}
+      {reactionsMessage && (
+        <ReactionsSheet
+          message={reactionsMessage}
+          url={`${base}${base.includes("?") ? "&" : "?"}reactions=${encodeURIComponent(reactionsMessage.id)}`}
+          profileBase={coach ? "/admin/members/" : "/members/"}
+          onRemoveMine={(kind) => react(reactionsMessage.id, kind)}
+          onClose={() => setReactionsOf(null)}
+        />
+      )}
+
       {/* Admin : la liste de ceux qui ont vu un message */}
       {seenMessage && (
         <SeenSheet
@@ -418,14 +432,15 @@ function Bubble({
   grouped,
   profileBase,
   onMenu,
-  onReact,
+  onShowReactions,
 }: {
   message: GroupMessage;
   grouped: boolean;
   /** Le début du lien vers un profil (« /members/ » ou « /admin/members/ ») */
   profileBase: string;
   onMenu: (rect: DOMRect) => void;
-  onReact: (kind: string) => void;
+  /** Toucher les réactions sous la bulle : la liste de qui a réagi */
+  onShowReactions: () => void;
 }) {
   const bubble = useRef<HTMLDivElement>(null);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -472,7 +487,7 @@ function Bubble({
             <p className="mt-0.5 text-right text-[10px] text-white/70">{time(message.createdAt)}</p>
           </div>
         </div>
-        <Reactions reactions={message.reactions} onReact={onReact} end />
+        <Reactions reactions={message.reactions} onOpen={onShowReactions} end />
       </div>
     );
   }
@@ -515,7 +530,7 @@ function Bubble({
           </div>
           <MenuButton onClick={openMenu} />
         </div>
-        <Reactions reactions={message.reactions} onReact={onReact} />
+        <Reactions reactions={message.reactions} onOpen={onShowReactions} />
       </div>
     </div>
   );
@@ -535,8 +550,8 @@ function BubbleContent({ message }: { message: GroupMessage }) {
   );
 }
 
-/** Les réactions sous une bulle (icône + nombre). Toucher une réaction = mettre la même, ou l'enlever. */
-function Reactions({ reactions, onReact, end = false }: { reactions: ReactionCount[]; onReact: (kind: string) => void; end?: boolean }) {
+/** Les réactions sous une bulle (icône + nombre). Les toucher : la liste de qui a réagi (tout le monde peut la voir). */
+function Reactions({ reactions, onOpen, end = false }: { reactions: ReactionCount[]; onOpen: () => void; end?: boolean }) {
   if (reactions.length === 0) return null;
   return (
     <div className={`relative z-[1] -mt-2 flex flex-wrap gap-1 ${end ? "justify-end pr-3" : "pl-3"}`}>
@@ -544,9 +559,8 @@ function Reactions({ reactions, onReact, end = false }: { reactions: ReactionCou
         <button
           key={reaction.kind}
           type="button"
-          onClick={() => onReact(reaction.kind)}
-          aria-pressed={reaction.mine}
-          aria-label={`${REACTION_LABEL[reaction.kind] ?? reaction.kind}: ${reaction.count}`}
+          onClick={onOpen}
+          aria-label={`${REACTION_LABEL[reaction.kind] ?? reaction.kind}: ${reaction.count}. See who reacted`}
           className={`flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-bold shadow-md ring-1 transition hover:scale-110 active:scale-95 ${
             reaction.mine ? "bg-[#3d1f63] text-white ring-accent/70" : "bg-[#2a1546] text-white/75 ring-white/15"
           }`}
@@ -711,6 +725,157 @@ function MessageMenu({
         )}
       </div>
     </>,
+    document.body,
+  );
+}
+
+/** Quelqu'un qui a réagi (mine = moi). userId null = le coach. */
+type ReactionPerson = { kind: string; userId: string | null; name: string; hasPhoto: boolean; mine: boolean };
+
+/**
+ * Qui a réagi à un message (tout le monde peut le voir) : un onglet « All », puis un par réaction.
+ * Ma ligne a un bouton « Remove » pour enlever ma réaction.
+ */
+function ReactionsSheet({
+  message,
+  url,
+  profileBase,
+  onRemoveMine,
+  onClose,
+}: {
+  message: GroupMessage;
+  url: string;
+  profileBase: string;
+  onRemoveMine: (kind: string) => void;
+  onClose: () => void;
+}) {
+  const [people, setPeople] = useState<ReactionPerson[] | null>(null);
+  const [tab, setTab] = useState("all");
+  const total = message.reactions.reduce((sum, reaction) => sum + reaction.count, 0);
+  // Relu quand les réactions changent
+  const signature = message.reactions.map((reaction) => `${reaction.kind}:${reaction.count}`).join(",");
+
+  useEffect(() => {
+    let alive = true;
+    fetch(url, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { people?: ReactionPerson[] } | null) => {
+        if (alive) setPeople(data?.people ?? []);
+      })
+      .catch(() => {
+        if (alive) setPeople([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [url, signature]);
+
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const shown = (people ?? []).filter((person) => tab === "all" || person.kind === tab);
+  const tabs = [{ kind: "all", count: total }, ...message.reactions.map((reaction) => ({ kind: reaction.kind, count: reaction.count }))];
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Reactions" className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center sm:p-4">
+      <div aria-hidden onClick={onClose} className="anim-fade absolute inset-0 bg-black/55 backdrop-blur-sm" />
+      <div className="anim-pop relative flex max-h-[75dvh] w-full max-w-sm flex-col overflow-hidden rounded-t-3xl bg-[#24123f] text-white shadow-2xl shadow-black/60 ring-1 ring-white/15 sm:rounded-3xl">
+        <header className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
+          <div className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            {tabs.map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                onClick={() => setTab(item.kind)}
+                aria-pressed={tab === item.kind}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                  tab === item.kind ? "bg-white/15 text-white ring-1 ring-accent/70" : "text-white/60 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {item.kind === "all" ? "All" : <ReactionIcon kind={item.kind} className="size-5" />}
+                {item.count}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-5" aria-hidden>
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          {people === null ? (
+            <li className="px-3 py-8 text-center text-sm text-white/50">Loading…</li>
+          ) : shown.length === 0 ? (
+            <li className="px-3 py-8 text-center text-sm text-white/50">No reaction yet.</li>
+          ) : (
+            shown.map((person, index) => {
+              const face = (
+                <span className="relative shrink-0">
+                  <ReaderAvatar reader={{ ...person, readAt: "" }} size="size-10" />
+                  <span className="absolute -bottom-1 -right-1 rounded-full ring-2 ring-[#24123f]">
+                    <ReactionIcon kind={person.kind} className="size-5" />
+                  </span>
+                </span>
+              );
+              const text = (
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold">{person.mine ? "You" : person.name}</span>
+                  <span className="block text-[11px] text-white/45">{REACTION_LABEL[person.kind] ?? person.kind}</span>
+                </span>
+              );
+              return (
+                <li
+                  key={`${person.userId ?? "coach"}-${person.kind}`}
+                  className="anim-rise"
+                  style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}
+                >
+                  {person.mine ? (
+                    <div className="flex items-center gap-3 rounded-2xl px-3 py-2">
+                      {face}
+                      {text}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRemoveMine(person.kind);
+                          onClose();
+                        }}
+                        className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-red-300 ring-1 ring-red-400/40 transition hover:bg-red-500/15"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : person.userId ? (
+                    <Link
+                      href={`${profileBase}${person.userId}`}
+                      className="flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-white/[0.07]"
+                    >
+                      {face}
+                      {text}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 rounded-2xl px-3 py-2">
+                      {face}
+                      {text}
+                    </div>
+                  )}
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </div>
+    </div>,
     document.body,
   );
 }

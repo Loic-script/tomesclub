@@ -257,6 +257,42 @@ export async function listGroupReaders(viewer: GroupViewer): Promise<GroupReader
   });
 }
 
+/** Les personnes derrière des clés (id du membre, ou "coach") : nom et photo. */
+async function peopleOf(keys: string[]): Promise<Map<string, { userId: string | null; name: string; hasPhoto: boolean }>> {
+  const ids = [...new Set(keys.filter((key) => key !== "coach"))];
+  const users = ids.length
+    ? await prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, name: true, profile: { select: { firstName: true, lastName: true, photoType: true } } },
+      })
+    : [];
+  const people = new Map<string, { userId: string | null; name: string; hasPhoto: boolean }>();
+  people.set("coach", { userId: null, name: "Coach Rindra", hasPhoto: false });
+  for (const user of users) {
+    const name = user.profile ? `${user.profile.firstName} ${user.profile.lastName}`.trim() : user.name;
+    people.set(user.id, { userId: user.id, name: name || user.name, hasPhoto: Boolean(user.profile?.photoType) });
+  }
+  return people;
+}
+
+/** Quelqu'un qui a réagi à un message (mine = moi). */
+export type ReactionPerson = { kind: string; userId: string | null; name: string; hasPhoto: boolean; mine: boolean };
+
+/** Qui a réagi à un message, la réaction la plus récente d'abord (tout le club peut le voir). */
+export async function listReactionPeople(viewer: GroupViewer, messageId: string): Promise<ReactionPerson[]> {
+  const rows = await prisma.groupReaction.findMany({
+    where: { messageId },
+    orderBy: { createdAt: "desc" },
+    select: { kind: true, reader: true },
+  });
+  const people = await peopleOf(rows.map((row) => row.reader));
+  const me = readerOf(viewer);
+  return rows.flatMap((row) => {
+    const person = people.get(row.reader);
+    return person ? [{ ...person, kind: row.kind, mine: row.reader === me }] : [];
+  });
+}
+
 /** Le groupe est ouvert : tout est lu (la pastille disparaît). */
 export async function markGroupRead(viewer: GroupViewer): Promise<void> {
   const reader = readerOf(viewer);

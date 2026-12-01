@@ -349,18 +349,48 @@ export function ChatThread({
   );
 }
 
+/** Le fichier n'est plus sur le serveur (supprimé, ou perdu lors d'une mise à jour du serveur). */
+function MissingFile({ name, mine }: { name: string; mine: boolean }) {
+  return (
+    <div className={`flex items-center gap-3 rounded-xl px-2.5 py-2 ${mine ? "bg-black/15" : "bg-white/10"}`}>
+      <UiFileKind kind="other" name={name} className="size-7 shrink-0 opacity-60" />
+      <span className="min-w-0 flex-1">
+        <span className="block break-words font-semibold">{name}</span>
+        <span className={`block text-[11px] ${mine ? "text-white/75" : "text-white/55"}`}>This file is no longer available.</span>
+      </span>
+    </div>
+  );
+}
+
 /** Le fichier dans la bulle : la photo, la vidéo, le son, ou une carte à télécharger. */
 export function Attachment({ file, mine }: { file: ChatFile; mine: boolean }) {
+  // La photo ou la vidéo ne se charge pas : le fichier n'est plus sur le serveur
+  const [missing, setMissing] = useState(false);
+  if (missing) return <MissingFile name={file.name} mine={mine} />;
   if (file.kind === "image") {
     return (
       <a href={file.url} target="_blank" rel="noreferrer" className="block">
         {/* eslint-disable-next-line @next/next/no-img-element -- fichier privé servi par notre API */}
-        <img src={file.url} alt={file.name} loading="lazy" className="max-h-72 w-auto max-w-full rounded-xl object-contain" />
+        <img
+          src={file.url}
+          alt={file.name}
+          loading="lazy"
+          onError={() => setMissing(true)}
+          className="max-h-72 w-auto max-w-full rounded-xl object-contain"
+        />
       </a>
     );
   }
   if (file.kind === "video") {
-    return <video src={file.url} controls preload="metadata" className="max-h-72 w-full max-w-sm rounded-xl bg-black" />;
+    return (
+      <video
+        src={file.url}
+        controls
+        preload="metadata"
+        onError={() => setMissing(true)}
+        className="max-h-72 w-full max-w-sm rounded-xl bg-black"
+      />
+    );
   }
   return (
     <div className="min-w-0">
