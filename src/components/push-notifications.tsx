@@ -35,13 +35,17 @@ function usePush(audience: PushAudience) {
       if (!supported()) return "unsupported" as const;
       if (Notification.permission === "denied") return "denied" as const;
       const reg = await registration();
-      const sub = await reg.pushManager.getSubscription();
-      if (sub && Notification.permission === "granted") {
-        // On redonne l'abonnement au serveur (il a pu changer, ou appartenir à un autre compte).
-        await subscribePush(sub.toJSON(), audience);
-        return "on" as const;
-      }
-      return "off" as const;
+      if (Notification.permission !== "granted") return "off" as const;
+      // Notifications autorisées : on redonne l'abonnement au serveur (il a pu changer, ou appartenir
+      // à un autre compte). S'il a disparu (navigateur nettoyé, abonnement expiré), on le refait tout seul.
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyBytes(await getPushKey()),
+        }));
+      const { ok } = await subscribePush(sub.toJSON(), audience);
+      return ok ? ("on" as const) : ("off" as const);
     })()
       .then((next) => alive && setStatus(next))
       .catch(() => alive && setStatus("off"));

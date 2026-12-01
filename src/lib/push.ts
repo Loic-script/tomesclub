@@ -84,9 +84,10 @@ async function send(
       publicKey: keys.publicKey,
       privateKey: keys.privateKey,
     },
-    // Un appel ne sert plus à rien après une minute ; le reste peut attendre une journée.
-    TTL: payload.kind === "call" ? 60 : 24 * 60 * 60,
-    urgency: payload.kind === "notice" ? ("normal" as const) : ("high" as const),
+    // Un appel ne sert plus à rien après une minute ; le reste attend 3 jours (téléphone éteint, sans réseau…).
+    TTL: payload.kind === "call" ? 60 : 3 * 24 * 60 * 60,
+    // « high » : le téléphone la montre tout de suite, même en économie d'énergie.
+    urgency: "high" as const,
   };
   const gone: string[] = [];
   await Promise.allSettled(

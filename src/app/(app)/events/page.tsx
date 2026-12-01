@@ -21,6 +21,8 @@ import { type EventDetails } from "./event-details-sheet";
 import { EventCover } from "@/components/event-cover";
 import { proposeEventAction } from "./actions";
 import { ScrollToEvent } from "./scroll-to-event";
+import { UiCalendar } from "@/components/ui-icons";
+import { siteUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = { title: "Events" };
 
@@ -40,6 +42,8 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
   // Venu du calendrier : l'événement à montrer.
   const wanted = (await searchParams).event;
   const focusId = typeof wanted === "string" ? wanted : null;
+  // L'adresse du site : pour le lien de l'événement dans Google Agenda
+  const base = await siteUrl();
   const [upcoming, announcements] = await loadEvents();
   // Leader / Teacher : proposer un événement, et voir les siens (avec les gains)
   const canPropose = await canProposeEvents(user.id);
@@ -167,6 +171,18 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
                               : null
                           }
                         />
+                        {/* Mettre la date dans son agenda Google (titre, heure, durée, lien de l'événement) */}
+                        {event.startsAt && (
+                          <a
+                            href={googleCalendarUrl({ ...event, startsAt: event.startsAt }, base)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-2 rounded-2xl bg-white/[0.07] px-4 py-3 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:bg-white/[0.12] active:scale-[0.98]"
+                          >
+                            <UiCalendar className="size-[18px] text-accent" />
+                            Add to Google Calendar
+                          </a>
+                        )}
 
                         {people.length > 0 && (
                           <details className="group/who">
@@ -270,6 +286,7 @@ const EVENT_FIELDS = {
   title: true,
   description: true,
   startsAt: true,
+  durationMin: true,
   imageType: true,
   createdAt: true,
   liveStartedAt: true,
@@ -278,6 +295,27 @@ const EVENT_FIELDS = {
   price: true,
   currency: true,
 } as const;
+
+/**
+ * Le lien « Add to Google Calendar » : Google Agenda s'ouvre avec le titre, la date, la durée
+ * (1 h si elle n'est pas donnée) et le lien de l'événement dans l'application.
+ */
+function googleCalendarUrl(
+  event: { id: string; title: string; description: string | null; startsAt: Date; durationMin: number | null },
+  base: string,
+): string {
+  const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const end = new Date(event.startsAt.getTime() + (event.durationMin ?? 60) * 60 * 1000);
+  const link = `${base}/events?event=${event.id}`;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `${event.title} · Tomes Club`,
+    dates: `${stamp(event.startsAt)}/${stamp(end)}`,
+    details: `${event.description ? `${event.description.slice(0, 1200)}\n\n` : ""}Tomes Club: ${link}`,
+    location: link,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 
 /** Charge les événements à venir et les annonces (dépend de l'heure de la requête). */
 async function loadEvents() {
