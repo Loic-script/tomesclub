@@ -1,0 +1,18 @@
+"use server";
+
+import { savePlacement } from "@/lib/placement";
+import type { PlacementAnswers, PlacementOutcome } from "@/lib/placement-shared";
+import { requireMember } from "@/lib/session";
+
+/** Le membre a fini le test de niveau : le serveur le note et l'enregistre. */
+export async function submitPlacementAction(answers: PlacementAnswers): Promise<PlacementOutcome> {
+  const user = await requireMember();
+  // On ne garde que des réponses propres (nombres ou vides, textes courts).
+  const picks = Array.isArray(answers?.picks)
+    ? answers.picks.slice(0, 20).map((row) =>
+        Array.isArray(row) ? row.slice(0, 20).map((x) => (Number.isInteger(x) ? (x as number) : null)) : [],
+      )
+    : [];
+  const texts = Array.isArray(answers?.texts) ? answers.texts.slice(0, 20).map((t) => String(t ?? "").slice(0, 5000)) : [];
+  return savePlacement(user.id, { picks, texts });
+}

@@ -83,7 +83,7 @@ export function BottomNav({ guideSteps = [] }: { guideSteps?: GuideStepData[] })
   return (
     <>
       {/* Tablette et ordinateur : la barre du bas, avec tous les menus */}
-      <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl max-sm:hidden">
+      <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-2xl max-sm:hidden">
         <nav aria-label="Main" className="neu nav-glass rounded-full p-2">
           <ul className="flex items-center justify-between gap-1">
             {/* Tablette, ordinateur : pas de « Messages » ici, c'est le bouton rond en bas à droite */}
@@ -145,8 +145,21 @@ const MEMBERS_TAB = { href: "/members", label: "Members", icon: MembersIcon } as
 /** Le chat de groupe du club. */
 const GROUP_TAB = { href: "/group", label: "Messages", icon: GroupNavIcon } as const;
 
-/** Tous les menus, dans l'ordre (Members et Group après Events). */
-const ALL_TABS = [...TABS.slice(0, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
+/** « Take an English course » : le test de niveau, le parcours, les leçons et les vidéos. */
+const COURSE_TAB = { href: "/course", label: "Course", icon: CourseIcon } as const;
+
+/** Tous les menus, dans l'ordre (Course après Home ; Members et Group après Events). */
+const ALL_TABS = [TABS[0], COURSE_TAB, ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
+
+function CourseIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="m2 9 10-5 10 5-10 5z" />
+      <path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
+      <path d="M22 9v6" />
+    </svg>
+  );
+}
 
 function GroupNavIcon() {
   return (

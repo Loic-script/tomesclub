@@ -570,3 +570,16 @@ html.admin-chat-open .admin-bottom-nav {
 @media (prefers-reduced-motion: reduce) {
   .reaction-in, .anim-fade { animation: none; }
 }
+
+/* Test de niveau : le badge du niveau qui apparaît, les barres qui se remplissent */
+@keyframes pt-pop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  70% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes pt-grow { from { transform: scaleX(0); } }
+.pt-pop { animation: pt-pop 0.7s cubic-bezier(0.22, 1.2, 0.36, 1) 0.2s both; }
+.pt-grow { transform-origin: left; animation: pt-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .pt-pop, .pt-grow { animation: none; }
+}

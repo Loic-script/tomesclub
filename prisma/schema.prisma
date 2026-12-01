@@ -48,6 +48,8 @@ model User {
 
   // Les messages écrits dans le chat de groupe du club
   groupMessages GroupMessage[]
+  // Les tests de niveau d'anglais passés (le plus récent = le niveau actuel)
+  placementTests PlacementTest[]
   // « Je participe » aux salles programmées
   roomRsvps     RoomRsvp[]
 
@@ -574,4 +576,25 @@ model GroupRead {
   readAt DateTime
 
   @@map("group_read")
+}
+
+/// Un test de niveau d'anglais passé par un membre (obligatoire avant le premier cours).
+/// Le plus récent donne le niveau actuel du membre.
+model PlacementTest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Le niveau général : A1 | A2 | B1 | B2 | C1 | C2
+  level     String
+  /// Le niveau en Business English (null = pas évalué)
+  business  String?
+  /// Le niveau de chaque partie : [{ name, level, business }]
+  sections  Json
+  /// Les textes du membre (écrit et oral), pour que le coach puisse les relire
+  writing   String?
+  speaking  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("placement_test")
 }

@@ -23,6 +23,8 @@ import { listActiveCalls } from "@/lib/calls";
 import { prisma } from "@/lib/prisma";
 import { listOpenRooms } from "@/lib/rooms";
 import { requireMember } from "@/lib/session";
+import { latestPlacement } from "@/lib/placement";
+import { LEVEL_NAMES } from "@/lib/placement-shared";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -63,6 +65,8 @@ async function loadHome(userId: string) {
     }),
     prisma.event.count({ where: { kind: "event", status: "published", startsAt: { gte: soon } } }),
     prisma.profile.count({ where: { completedAt: { not: null } } }),
+    // Mon dernier test de niveau (la tuile « Take an English course »)
+    latestPlacement(userId),
   ]);
 }
 
@@ -70,7 +74,7 @@ async function HomeDashboard() {
   const user = await requireMember();
   // Ce menu est ouvert : sa pastille disparaît
   await markTabRead(user.id, "home");
-  const [[profile, activeCalls, rooms, nextEvents, upcomingCount, membersCount], unread, guideSteps, firstVisit] =
+  const [[profile, activeCalls, rooms, nextEvents, upcomingCount, membersCount, placement], unread, guideSteps, firstVisit] =
     await Promise.all([loadHome(user.id), countUnread(user.id), getGuideSteps(), shouldShowGuide(user.id)]);
   // Mes inscriptions aux prochains événements (pour le bouton Register), et le numéro MVola de l'admin
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
@@ -228,6 +232,18 @@ async function HomeDashboard() {
 
         {/* Les tuiles de couleur, en mosaïque (deux hautes, quatre normales) avec le chiffre du moment */}
         <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5 [grid-auto-flow:dense]">
+          {/* Le cours d'anglais : mon niveau (ou le test à passer d'abord) */}
+          <Tile
+            href="/course"
+            title="Take an English course"
+            value={placement ? placement.level : "Test"}
+            unit={placement ? "your level" : "first"}
+            hint={placement ? `${LEVEL_NAMES[placement.level]} · lessons, videos & courses` : "Take the level test to start"}
+            tone="from-accent/60 via-brand/55 to-navy/70"
+            wide
+            delayMs={120}
+            icon={<CapIcon className="size-4" />}
+          />
           <Tile
             href="/calls"
             title="Calls"
@@ -309,6 +325,7 @@ function Tile({
   hint,
   tone,
   tall = false,
+  wide = false,
   delayMs,
   icon,
 }: {
@@ -320,6 +337,8 @@ function Tile({
   /** Les couleurs du dégradé (classes Tailwind from-/via-/to-). */
   tone: string;
   tall?: boolean;
+  /** Toute la largeur (deux colonnes). */
+  wide?: boolean;
   delayMs: number;
   icon: ReactNode;
 }) {
@@ -329,7 +348,7 @@ function Tile({
       style={delay(delayMs)}
       className={`anim-rise tile-live group relative isolate flex flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${tone} p-4 text-white backdrop-blur-md shadow-[0_18px_35px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/15 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] hover:shadow-[0_30px_55px_-18px_rgba(0,0,0,0.9)] active:scale-[0.97] ${
         tall ? "row-span-2" : ""
-      }`}
+      } ${wide ? "col-span-2" : ""}`}
     >
       {/* Lumière douce (elle respire), reflet qui passe de temps en temps, motif décoratif */}
       <span aria-hidden className="tile-glow absolute -right-10 -top-10 -z-10 size-32 rounded-full bg-white/15 blur-2xl" />
@@ -399,6 +418,16 @@ const iconProps = {
   strokeLinecap: "round",
   strokeLinejoin: "round",
 } as const;
+
+function CapIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="m2 9 10-5 10 5-10 5z" />
+      <path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
+      <path d="M22 9v6" />
+    </svg>
+  );
+}
 
 function PhoneIcon({ className }: { className?: string }) {
   return (
