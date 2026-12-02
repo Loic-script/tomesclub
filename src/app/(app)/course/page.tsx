@@ -14,24 +14,36 @@ import {
   weakSections,
 } from "@/lib/placement-shared";
 import { requireMember } from "@/lib/session";
+import { packStatuses } from "@/lib/course-purchases";
+import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
+import { privateRoomPayment } from "@/lib/private-room-payment";
+import { LessonsSection } from "./lessons-section";
 
 export const metadata: Metadata = { title: "English course" };
 
 // Page /course : « Take an English course ». Le test de niveau est obligatoire la première fois :
 // sans test, on part directement au test (en plein écran). Ensuite : mon niveau, mon parcours,
 // les leçons et les vidéos.
-export default function CoursePage() {
+export default function CoursePage({ searchParams }: PageProps<"/course">) {
   return (
     <Suspense fallback={<p className="pt-20 text-center text-white/60">Loading...</p>}>
-      <Course />
+      <Course searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Course() {
+async function Course({ searchParams }: { searchParams: PageProps<"/course">["searchParams"] }) {
   const user = await requireMember();
   const test = await latestPlacement(user.id);
   if (!test) redirect("/level-test");
+
+  // Les leçons : où en est chaque niveau, le numéro MVola de l'admin, le niveau ouvert au départ
+  const [statuses, params] = await Promise.all([packStatuses(user.id), searchParams]);
+  const payment = privateRoomPayment();
+  const asked = typeof params.pack === "string" ? findPack(params.pack) : null;
+  const mine = findPack(test.level);
+  const initialPack =
+    asked?.id ?? (mine && mine.modules.length > 0 ? mine.id : (LESSON_PACKS.find((p) => p.modules.length > 0)?.id ?? "A1"));
 
   const level = LEVELS.indexOf(test.level);
   // Le module Business English conseillé : BE-1 jusqu'à B1, BE-2 en B2, BE-3 à partir de C1
@@ -112,10 +124,17 @@ async function Course() {
           </ol>
         </Card>
 
-        {/* Leçons et vidéos : ajoutées par le coach */}
-        <Card title="Lessons" hint={`For level ${test.level}`} delayMs={360} icon={<BookIcon className="size-4" />}>
-          <Empty>No lessons yet. Your coach will add your lessons here.</Empty>
-        </Card>
+        {/* Les leçons : modules 1-2 gratuits, les autres premium (paiement MVola confirmé par l'admin) */}
+        <LessonsSection
+          packs={LESSON_PACKS}
+          statuses={statuses}
+          myLevel={test.level}
+          initialPack={initialPack}
+          mvola={payment.mvola}
+          receiver={payment.receiver}
+        />
+
+        {/* Les vidéos : ajoutées par le coach */}
         <Card title="Videos" hint={`For level ${test.level}`} delayMs={440} icon={<VideoIcon className="size-4" />}>
           <Empty>No videos yet. Your coach will add your videos here.</Empty>
         </Card>
@@ -203,13 +222,6 @@ function BriefcaseIcon({ className }: { className?: string }) {
     <svg {...svg} className={className}>
       <rect x="3" y="7" width="18" height="13" rx="3" />
       <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />
-    </svg>
-  );
-}
-function BookIcon({ className }: { className?: string }) {
-  return (
-    <svg {...svg} className={className}>
-      <path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z" />
     </svg>
   );
 }

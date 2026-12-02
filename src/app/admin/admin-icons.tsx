@@ -126,6 +126,17 @@ export function LogoutIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+/** Les paiements (menu Payments) : un portefeuille. */
+export function WalletIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3" />
+      <path d="M21 9h-5a3 3 0 0 0 0 6h5z" />
+      <path d="M16 12h.01" />
+    </svg>
+  );
+}
+
 export function TrashIcon({ className = "size-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
@@ -178,6 +189,7 @@ export function KindIcon({ kind, className = "size-5" }: { kind: string; classNa
   if (kind === "call") return <PhoneIcon className={className} />;
   if (kind === "message") return <ChatIcon className={className} />;
   if (kind === "role") return <UserPlusIcon className={className} />;
+  if (kind === "payment") return <WalletIcon className={className} />;
   return <MegaphoneIcon className={className} />;
 }
 
@@ -193,6 +205,7 @@ const KIND_TONES: Record<string, string> = {
   room: "from-accent to-brand", // room
   message: "from-rose-500 to-rose-600", // message
   call: "from-cyan-500 to-cyan-600", // appel
+  payment: "from-yellow-500 to-amber-600", // paiement MVola (leçons)
 };
 
 export function kindTone(kind: string): string {

@@ -50,6 +50,8 @@ model User {
   groupMessages GroupMessage[]
   // Les tests de niveau d'anglais passés (le plus récent = le niveau actuel)
   placementTests PlacementTest[]
+  // Les achats de leçons premium (paiement MVola validé par l admin)
+  coursePurchases CoursePurchase[]
   // « Je participe » aux salles programmées
   roomRsvps     RoomRsvp[]
 
@@ -597,4 +599,27 @@ model PlacementTest {
 
   @@index([userId, createdAt])
   @@map("placement_test")
+}
+
+/// L'achat des modules premium d'un niveau (A1…C2, BE = Business English), payé par MVola.
+/// L'admin vérifie la référence ou la capture, puis confirme (paid) ou refuse (refused).
+model CoursePurchase {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Le niveau acheté : A1 | A2 | B1 | B2 | C1 | C2 | BE
+  pack           String
+  /// Le prix au moment de l'achat (Ariary)
+  amount         Int
+  /// La référence MVola donnée par le membre, et/ou sa capture d'écran (table payment_proof)
+  paymentRef     String?
+  paymentProofId String?
+  /// pending (à vérifier) | paid (confirmé) | refused (refusé)
+  status         String    @default("pending")
+  createdAt      DateTime  @default(now())
+  decidedAt      DateTime?
+
+  @@index([userId, pack])
+  @@index([status, createdAt])
+  @@map("course_purchase")
 }
