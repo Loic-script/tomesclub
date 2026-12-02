@@ -10,6 +10,7 @@ import { packStatuses } from "@/lib/course-purchases";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
 import { privateRoomPayment } from "@/lib/private-room-payment";
 import { LessonsSection } from "./lessons-section";
+import { MagicCircle, StarSky } from "./game-art";
 
 export const metadata: Metadata = { title: "English course" };
 
@@ -56,35 +57,52 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
 
       <div className="space-y-5">
         {/* Mon niveau */}
+        {/* Mon niveau, comme une carte de joueur dans un jeu */}
         <section
           style={delay(120)}
-          className="anim-rise relative isolate overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-accent/55 via-brand/60 to-navy/70 p-5 text-white shadow-[0_24px_45px_-24px_rgba(0,0,0,0.8)] ring-1 ring-white/15"
+          className="game-sky game-gold anim-rise relative isolate overflow-hidden rounded-[2rem] p-5 text-white"
         >
-          <span aria-hidden className="tile-glow absolute -right-12 -top-12 -z-10 size-40 rounded-full bg-white/20 blur-2xl" />
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/80">Your level</p>
+          <StarSky />
+          <MagicCircle className="pointer-events-none absolute -right-20 -top-16 -z-10 size-64 opacity-20" />
+          <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.28em] text-[#e9c46a]">Player card</p>
           <div className="mt-3 flex items-center gap-4">
-            <span className="pt-pop flex size-20 shrink-0 items-center justify-center rounded-full bg-white font-display text-4xl font-extrabold text-brand shadow-[0_0_0_8px_rgba(255,255,255,0.14)]">
-              {test.level}
+            {/* L'emblème du rang : un hexagone doré */}
+            <span className="pt-pop relative flex size-24 shrink-0 items-center justify-center">
+              <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 size-full drop-shadow-[0_0_14px_rgba(233,196,106,0.55)]">
+                <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" fill="#1a0f2e" stroke="#e9c46a" strokeWidth="3" />
+                <polygon points="50,13 84,32 84,68 50,87 16,68 16,32" fill="none" stroke="#e9c46a" strokeOpacity="0.45" strokeWidth="1.2" />
+              </svg>
+              <span className="relative font-display text-[2rem] font-extrabold text-[#f3d98b]">{test.level}</span>
             </span>
             <div className="min-w-0">
-              <p className="font-display text-2xl font-extrabold leading-tight">{LEVEL_NAMES[test.level]}</p>
-              <p className="mt-0.5 text-[13px] text-white/80">Level test of {takenOn}</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">Rank</p>
+              <p className="font-display text-2xl font-extrabold leading-tight text-[#f3d98b]">{LEVEL_NAMES[test.level]}</p>
+              <p className="mt-0.5 text-[12.5px] text-white/65">Level test of {takenOn}</p>
             </div>
           </div>
-          <p className="mt-4 rounded-2xl bg-white/12 px-4 py-3 text-[14px] leading-snug ring-1 ring-white/15">
-            <b>Start with:</b> {generalModule(test.level)}
+
+          <div className="mt-4 space-y-2 rounded-2xl bg-black/35 p-3.5 ring-1 ring-[#e9c46a]/25">
+            <p className="flex items-start gap-2 text-[13.5px] leading-snug">
+              <span className="mt-0.5 shrink-0 font-display text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#e9c46a]">Quest</span>
+              <span className="text-white/90">{generalModule(test.level)}</span>
+            </p>
             {weak.length > 0 && (
-              <>
-                <br />
-                <b>To strengthen:</b> {weak.join(", ")}
-              </>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 font-display text-[10px] font-extrabold uppercase tracking-[0.18em] text-rose-300">Train</span>
+                {weak.map((name) => (
+                  <span key={name} className="rounded-full bg-rose-400/15 px-2.5 py-0.5 text-[11.5px] font-bold text-rose-200 ring-1 ring-rose-300/25">
+                    {name}
+                  </span>
+                ))}
+              </div>
             )}
-          </p>
+          </div>
+
           <Link
             href="/level-test"
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-brand transition hover:-translate-y-0.5"
+            className="group mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 font-display text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#f3d98b] ring-1 ring-[#e9c46a]/60 transition hover:bg-[#e9c46a]/10 hover:text-white"
           >
-            <RetakeIcon className="size-4" />
+            <RetakeIcon className="size-4 transition-transform duration-500 group-hover:-rotate-180" />
             Retake the level test
           </Link>
         </section>

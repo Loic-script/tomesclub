@@ -583,3 +583,60 @@ html.admin-chat-open .admin-bottom-nav {
 @media (prefers-reduced-motion: reduce) {
   .pt-pop, .pt-grow { animation: none; }
 }
+
+/* Leçons façon jeu : ciel étoilé, étoiles qui scintillent, cercle magique, cadre doré */
+.game-sky {
+  background:
+    radial-gradient(120% 70% at 85% 115%, rgba(156, 11, 59, 0.6), transparent 60%),
+    radial-gradient(90% 60% at 0% 0%, rgba(46, 49, 146, 0.55), transparent 62%),
+    radial-gradient(70% 50% at 50% 60%, rgba(120, 40, 160, 0.25), transparent 70%),
+    linear-gradient(180deg, #0b0820 0%, #170a2c 55%, #26091f 100%);
+}
+.game-stars {
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 14%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 22% 62%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 31% 24%, #ffe9b0, transparent 60%),
+    radial-gradient(1px 1px at 44% 80%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 57% 12%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 66% 46%, #fff, transparent 60%),
+    radial-gradient(1.7px 1.7px at 78% 20%, #ffe9b0, transparent 60%),
+    radial-gradient(1px 1px at 88% 70%, #fff, transparent 60%),
+    radial-gradient(1.2px 1.2px at 94% 34%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 14% 88%, #fff, transparent 60%),
+    radial-gradient(1.4px 1.4px at 50% 40%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 72% 90%, #fff, transparent 60%);
+  animation: game-twinkle 3.6s ease-in-out infinite alternate;
+}
+.game-stars-2 {
+  background-image:
+    radial-gradient(1px 1px at 4% 40%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 18% 8%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 36% 54%, #ffe9b0, transparent 60%),
+    radial-gradient(1.5px 1.5px at 61% 72%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 83% 52%, #fff, transparent 60%),
+    radial-gradient(1.2px 1.2px at 97% 92%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 40% 6%, #fff, transparent 60%);
+  animation: game-twinkle 5.2s ease-in-out 1.3s infinite alternate-reverse;
+}
+@keyframes game-twinkle { from { opacity: 0.3; } to { opacity: 0.95; } }
+.game-spin { animation: game-spin 80s linear infinite; }
+.game-spin-rev { animation: game-spin 120s linear infinite reverse; }
+@keyframes game-spin { to { transform: rotate(360deg); } }
+.game-gold {
+  box-shadow:
+    0 0 0 2px #e9c46a,
+    0 0 26px -4px rgba(233, 196, 106, 0.7),
+    inset 0 0 34px -14px rgba(233, 196, 106, 0.55);
+}
+.game-nudge-l { animation: game-nudge-l 1.6s ease-in-out infinite; }
+.game-nudge-r { animation: game-nudge-r 1.6s ease-in-out infinite; }
+@keyframes game-nudge-l { 50% { transform: translateX(-4px); } }
+@keyframes game-nudge-r { 50% { transform: translateX(4px); } }
+.game-blink { animation: game-blink 1.4s ease-in-out infinite; }
+@keyframes game-blink { 50% { opacity: 0.35; } }
+.game-type { animation: game-type 0.5s steps(20, end) both; }
+@keyframes game-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .game-stars, .game-stars-2, .game-spin, .game-spin-rev, .game-nudge-l, .game-nudge-r, .game-blink, .game-type { animation: none; }
+}
