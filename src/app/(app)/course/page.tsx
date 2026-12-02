@@ -4,15 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { delay, PageHeader } from "@/components/app-ui";
 import { latestPlacement } from "@/lib/placement";
-import {
-  BUSINESS_PATH,
-  GENERAL_PATH,
-  LEVEL_NAMES,
-  LEVELS,
-  businessAdvice,
-  generalModule,
-  weakSections,
-} from "@/lib/placement-shared";
+import { LEVEL_NAMES, generalModule, weakSections } from "@/lib/placement-shared";
 import { requireMember } from "@/lib/session";
 import { packStatuses } from "@/lib/course-purchases";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
@@ -45,10 +37,6 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
   const initialPack =
     asked?.id ?? (mine && mine.modules.length > 0 ? mine.id : (LESSON_PACKS.find((p) => p.modules.length > 0)?.id ?? "A1"));
 
-  const level = LEVELS.indexOf(test.level);
-  // Le module Business English conseillé : BE-1 jusqu'à B1, BE-2 en B2, BE-3 à partir de C1
-  const business = test.business === null ? -1 : LEVELS.indexOf(test.business);
-  const businessNow = business < 0 ? -1 : business <= 2 ? 0 : business === 3 ? 1 : 2;
   const weak = weakSections(test);
   const takenOn = new Date(test.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -101,29 +89,6 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
           </Link>
         </section>
 
-        {/* Mon parcours général */}
-        <Card title="Your course path" hint="General English, from A1 to C2" delayMs={200} icon={<PathIcon className="size-4" />}>
-          <ol className="space-y-2">
-            {GENERAL_PATH.map((step, i) => (
-              <PathStep key={step.level} code={step.level} title={step.title} state={i < level ? "done" : i === level ? "now" : "next"} />
-            ))}
-          </ol>
-        </Card>
-
-        {/* Business English */}
-        <Card title="Business English" hint={businessAdvice(test.business)} delayMs={280} icon={<BriefcaseIcon className="size-4" />}>
-          <ol className="space-y-2">
-            {BUSINESS_PATH.map((step, i) => (
-              <PathStep
-                key={step.code}
-                code={step.code}
-                title={`${step.title} (${step.level})`}
-                state={businessNow < 0 ? "next" : i < businessNow ? "done" : i === businessNow ? "now" : "next"}
-              />
-            ))}
-          </ol>
-        </Card>
-
         {/* Les leçons : modules 1-2 gratuits, les autres premium (paiement MVola confirmé par l'admin) */}
         <LessonsSection
           packs={LESSON_PACKS}
@@ -160,33 +125,6 @@ function Card({ title, hint, delayMs, icon, children }: { title: string; hint: s
   );
 }
 
-/** Une étape du parcours : faite, en cours (mon niveau), ou à venir. */
-function PathStep({ code, title, state }: { code: string; title: string; state: "done" | "now" | "next" }) {
-  return (
-    <li
-      className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ring-1 transition ${
-        state === "now" ? "bg-white/15 ring-accent/70" : state === "done" ? "bg-white/5 ring-white/10" : "bg-transparent ring-white/10"
-      }`}
-    >
-      <span
-        className={`flex h-9 min-w-12 shrink-0 items-center justify-center rounded-xl px-2 font-display text-sm font-extrabold ${
-          state === "now" ? "bg-accent text-[#3a0518]" : state === "done" ? "bg-white/15 text-white" : "bg-white/5 text-white/55"
-        }`}
-      >
-        {code}
-      </span>
-      <span className={`min-w-0 flex-1 text-[14px] font-semibold ${state === "next" ? "text-white/60" : "text-white"}`}>{title}</span>
-      <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-          state === "now" ? "bg-accent text-[#3a0518]" : state === "done" ? "bg-emerald-400/20 text-emerald-200" : "bg-white/5 text-white/50"
-        }`}
-      >
-        {state === "now" ? "Your level" : state === "done" ? "Below your level" : "Next"}
-      </span>
-    </li>
-  );
-}
-
 function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-white/15 px-4 py-5 text-center text-[14px] text-white/60">{children}</p>;
 }
@@ -205,23 +143,6 @@ function RetakeIcon({ className }: { className?: string }) {
     <svg {...svg} className={className}>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5" />
-    </svg>
-  );
-}
-function PathIcon({ className }: { className?: string }) {
-  return (
-    <svg {...svg} className={className}>
-      <circle cx="6" cy="19" r="2" />
-      <circle cx="18" cy="5" r="2" />
-      <path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7" />
-    </svg>
-  );
-}
-function BriefcaseIcon({ className }: { className?: string }) {
-  return (
-    <svg {...svg} className={className}>
-      <rect x="3" y="7" width="18" height="13" rx="3" />
-      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />
     </svg>
   );
 }

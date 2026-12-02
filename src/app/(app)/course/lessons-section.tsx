@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type CSSProperties } from "react";
 import { PaymentDialog } from "@/components/payment-dialog";
@@ -190,7 +190,7 @@ export function LessonsSection({
                     Premium
                   </span>
                 )}
-                {open && <ArrowIcon className="size-4 shrink-0 text-white/45 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-white" />}
+                {open && <OpenHint />}
               </>
             );
             const shell =
@@ -230,6 +230,19 @@ export function LessonsSection({
         />
       )}
     </section>
+  );
+}
+
+/** La flèche d'un module ; pendant l'ouverture de la leçon : un cercle qui tourne (useLinkStatus). */
+function OpenHint() {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span role="status" className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-accent">
+      <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-accent/30 border-t-accent" />
+      Opening...
+    </span>
+  ) : (
+    <ArrowIcon className="size-4 shrink-0 text-white/45 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-white" />
   );
 }
 
