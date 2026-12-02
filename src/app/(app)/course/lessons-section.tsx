@@ -92,10 +92,6 @@ export function LessonsSection({
   return (
     <section id="lessons" className="scroll-mt-6">
       <div className="anim-rise mb-3" style={rise(260)}>
-        <p className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">
-          <span aria-hidden className="h-px w-5 rounded-full bg-accent/70" />
-          Lessons
-        </p>
         <h2 className="font-display text-2xl font-extrabold leading-tight text-white">Choose your lesson</h2>
       </div>
 
@@ -291,6 +287,66 @@ export function LessonsSection({
         )}
       </div>
 
+      {/* Tous les modules, comme les cases d'une carte de jeu */}
+      {modules.length > 0 && (
+        <div className="anim-rise mt-5" style={rise(160)}>
+          <p className="mb-2.5 flex items-center justify-between font-display text-[11px] font-extrabold uppercase tracking-[0.24em] text-[#e9c46a]">
+            All modules
+            <span className="text-white/55">
+              {modules.filter(isOpen).length} / {modules.length} open
+            </span>
+          </p>
+          <ol className="grid grid-cols-2 gap-2.5">
+            {modules.map((m, i) => {
+              const open = isOpen(m);
+              const tile = `game-sky group relative isolate flex h-full w-full flex-col overflow-hidden rounded-2xl p-3 text-left transition duration-300 ${
+                i === focus ? "game-gold" : open ? "ring-1 ring-[#e9c46a]/45 hover:-translate-y-0.5 hover:ring-[#e9c46a]" : "ring-1 ring-white/10 hover:ring-white/25"
+              }`;
+              const inner = (
+                <>
+                  <span aria-hidden className="game-stars pointer-events-none absolute inset-0 -z-10 opacity-50" />
+                  <span className="flex items-center justify-between gap-2">
+                    <HexNumber n={m.n} open={open} />
+                    {isFreeModule(m.n) ? (
+                      <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Free</span>
+                    ) : open ? (
+                      <span className="flex size-5 items-center justify-center rounded-full bg-[#e9c46a]/25 text-[#f3d98b]">
+                        <CheckIcon className="size-3" />
+                      </span>
+                    ) : (
+                      <LockIcon className="size-4 text-white/45" />
+                    )}
+                  </span>
+                  <span className={`mt-2 font-display text-[14.5px] font-extrabold leading-tight ${open ? "text-[#f3d98b]" : "text-white/55"}`}>{m.title}</span>
+                  {m.summary && <span className={`mt-1 text-[11.5px] leading-snug ${open ? "text-white/70" : "text-white/40"}`}>{m.summary}</span>}
+                </>
+              );
+              return (
+                <li key={m.n}>
+                  {open ? (
+                    <Link href={`/lesson/${pack.id}/${m.n}`} className={tile}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocus(i);
+                        if (status !== "pending") setPaying(true);
+                      }}
+                      aria-label={`${m.title}: premium, locked`}
+                      className={tile}
+                    >
+                      {inner}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="mt-3 rounded-2xl bg-red-500/15 px-4 py-3 text-[13.5px] font-semibold text-red-100 ring-1 ring-red-300/30">
           {error}
@@ -341,6 +397,23 @@ function ModuleFace({ m, total, center, open, free }: { m: LessonModule; total: 
         {m.title}
       </span>
       {center && <span className="mt-1.5 h-0.5 w-10 rounded-full bg-gradient-to-r from-[#e9c46a] to-transparent" />}
+    </span>
+  );
+}
+
+/** Le numéro d'un module dans un petit hexagone doré (gris s'il est fermé). */
+function HexNumber({ n, open }: { n: number; open: boolean }) {
+  return (
+    <span className="relative flex size-9 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 size-full">
+        <polygon
+          points="50,4 92,27 92,73 50,96 8,73 8,27"
+          fill={open ? "#1a0f2e" : "rgba(255,255,255,0.04)"}
+          stroke={open ? "#e9c46a" : "rgba(255,255,255,0.25)"}
+          strokeWidth="5"
+        />
+      </svg>
+      <span className={`relative font-display text-[13px] font-extrabold ${open ? "text-[#f3d98b]" : "text-white/45"}`}>{n}</span>
     </span>
   );
 }

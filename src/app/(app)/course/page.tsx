@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { delay, PageHeader } from "@/components/app-ui";
+import { delay } from "@/components/app-ui";
 import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, generalModule, weakSections } from "@/lib/placement-shared";
 import { requireMember } from "@/lib/session";
@@ -43,20 +43,7 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
 
   return (
     <>
-      <PageHeader
-        eyebrow="English course"
-        title={
-          <>
-            Take an <span className="text-highlight">English course</span>
-          </>
-        }
-        subtitle="Lessons, videos and courses that match your level."
-        members={false}
-        keepOnPhone
-      />
-
       <div className="space-y-5">
-        {/* Mon niveau */}
         {/* Mon niveau, comme une carte de joueur dans un jeu */}
         <section
           style={delay(120)}
