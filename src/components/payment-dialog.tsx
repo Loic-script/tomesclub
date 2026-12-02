@@ -3,21 +3,24 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
 
-// La fenêtre de paiement MVola (salle privée, événement payant).
-// 1. Envoyer l'argent au numéro MVola de l'admin.
+// La fenêtre de paiement (salle privée, événement payant, leçons) : MVola ou Orange Money.
+// 0. Choisir MVola ou Orange Money.
+// 1. Envoyer l'argent au numéro de l'admin.
 // 2. Trouver la référence dans le SMS.
 // 3. Donner la référence, OU une capture d'écran du paiement (ou les deux).
 // L'admin vérifie ensuite et confirme.
 
 /** Ce que le membre a donné comme preuve de paiement. */
-export type PaymentDraft = { ref: string; proofId: string | null; proofPreview: string | null };
+export type PaymentDraft = { method: PayMethod; ref: string; proofId: string | null; proofPreview: string | null };
 
 export function PaymentDialog({
   eyebrow,
   amountLabel,
   intro,
   mvola,
+  orange = null,
   receiver,
   initial,
   onCancel,
@@ -30,11 +33,17 @@ export function PaymentDialog({
   intro: string;
   /** Le numéro MVola de l'admin (null = pas encore réglé) */
   mvola: string | null;
+  /** Le numéro Orange Money de l'admin (null = pas proposé) */
+  orange?: string | null;
   receiver: string | null;
   initial: PaymentDraft | null;
   onCancel: () => void;
   onPaid: (value: PaymentDraft) => void;
 }) {
+  // MVola d'abord ; Orange Money si MVola n'est pas réglé
+  const [method, setMethod] = useState<PayMethod>(initial?.method ?? (mvola || !orange ? "mvola" : "orange"));
+  const number = method === "orange" ? orange : mvola;
+  const methodName = PAY_METHOD_NAMES[method];
   const [ref, setRef] = useState(initial?.ref ?? "");
   const [proofId, setProofId] = useState<string | null>(initial?.proofId ?? null);
   const [preview, setPreview] = useState<string | null>(initial?.proofPreview ?? null);
@@ -53,9 +62,9 @@ export function PaymentDialog({
   }, [onCancel]);
 
   async function copyNumber() {
-    if (!mvola) return;
+    if (!number) return;
     try {
-      await navigator.clipboard.writeText(mvola.replace(/\s+/g, ""));
+      await navigator.clipboard.writeText(number.replace(/\s+/g, ""));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -92,14 +101,14 @@ export function PaymentDialog({
     }
   }
 
-  const ready = (ref.trim().length >= 4 || proofId !== null) && !uploading && Boolean(mvola);
+  const ready = (ref.trim().length >= 4 || proofId !== null) && !uploading && Boolean(number);
 
   // Sur la page entière (et pas dans une carte en verre, qui décalerait la fenêtre).
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Pay ${amountLabel} with MVola`}
+      aria-label={`Pay ${amountLabel} with ${methodName}`}
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
@@ -110,25 +119,52 @@ export function PaymentDialog({
         <h2 className="mt-1 font-display text-2xl font-extrabold text-white">Pay {amountLabel}</h2>
         <p className="mt-1 text-sm text-white/60">{intro}</p>
 
-        {/* MVola */}
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#ffd400] to-[#f5b800] p-3.5 text-[#1b1b1b] shadow-lg">
-          <Image src="/mvola.png" alt="MVola" width={40} height={40} className="size-10 shrink-0 rounded-xl object-cover shadow-sm" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold">Pay with MVola</span>
-            <span className="block text-xs opacity-75">{receiver ? `To ${receiver}` : "To the Tomes Club admin"}</span>
-          </span>
+        {/* MVola ou Orange Money : le membre choisit */}
+        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Pay with</p>
+        <div role="radiogroup" aria-label="Payment method" className="mt-2 grid grid-cols-2 gap-2">
+          {(["mvola", "orange"] as const).map((m) => {
+            const on = method === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => {
+                  setMethod(m);
+                  setCopied(false);
+                }}
+                className={`flex items-center gap-2.5 rounded-2xl p-2.5 text-left transition duration-200 ${
+                  m === "mvola" ? "bg-gradient-to-br from-[#ffd400] to-[#f5b800] text-[#1b1b1b]" : "bg-gradient-to-br from-[#ff7900] to-[#f15a00] text-white"
+                } ${on ? "ring-2 ring-white shadow-lg" : "opacity-55 hover:opacity-85"}`}
+              >
+                {m === "mvola" ? (
+                  <Image src="/mvola.png" alt="" width={34} height={34} className="size-[34px] shrink-0 rounded-xl object-cover shadow-sm" />
+                ) : (
+                  <OrangeMoneyLogo size={34} />
+                )}
+                <span className="min-w-0 flex-1 text-[13px] font-extrabold leading-tight">{PAY_METHOD_NAMES[m]}</span>
+                {on && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0">
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs text-white/55">{receiver ? `To ${receiver}` : "To the Tomes Club admin"}</p>
 
         <ol className="mt-4 space-y-4 text-sm text-white/80">
           {/* 1. Envoyer */}
           <li className="flex gap-3">
             <Step n={1} />
             <span className="min-w-0 flex-1">
-              Send <strong className="text-white">{amountLabel}</strong> by MVola to:
-              {mvola ? (
+              Send <strong className="text-white">{amountLabel}</strong> by {methodName} to:
+              {number ? (
                 <span className="mt-1.5 flex items-center gap-2">
                   <code className="rounded-lg bg-black/30 px-2.5 py-1.5 font-mono text-base font-bold tracking-wide text-white">
-                    {mvola}
+                    {number}
                   </code>
                   <button
                     type="button"
@@ -140,7 +176,7 @@ export function PaymentDialog({
                 </span>
               ) : (
                 <span className="mt-1 block text-xs text-amber-300">
-                  The admin has not set the MVola number yet. Please ask the admin.
+                  The admin has not set the {methodName} number yet. Please choose the other one, or ask the admin.
                 </span>
               )}
             </span>
@@ -149,7 +185,7 @@ export function PaymentDialog({
           {/* 2. Le SMS */}
           <li className="flex gap-3">
             <Step n={2} />
-            <span>Keep the confirmation SMS from MVola.</span>
+            <span>Keep the confirmation SMS from {methodName}.</span>
           </li>
 
           {/* 3. La référence OU la capture */}
@@ -224,7 +260,7 @@ export function PaymentDialog({
           <button
             type="button"
             disabled={!ready}
-            onClick={() => onPaid({ ref: ref.trim(), proofId, proofPreview: preview })}
+            onClick={() => onPaid({ method, ref: ref.trim(), proofId, proofPreview: preview })}
             className="flex-1 rounded-full bg-gradient-to-r from-accent to-brand px-4 py-3 text-sm font-bold text-white shadow-lg shadow-brand/30 disabled:opacity-50"
           >
             I have paid
@@ -242,6 +278,24 @@ function Step({ n }: { n: number }) {
       {n}
     </span>
   );
+}
+
+/** Le petit badge Orange Money (dessin simple : un carré orange avec un téléphone et une pièce). */
+export function OrangeMoneyLogo({ size = 16 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden className="inline-block shrink-0 rounded-[28%] align-middle shadow-sm">
+      <rect width="40" height="40" rx="11" fill="#ff7900" />
+      <rect x="11" y="7" width="14" height="25" rx="3" fill="none" stroke="#fff" strokeWidth="2.6" />
+      <path d="M16 27.5h4" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="28" cy="28" r="7" fill="#fff" />
+      <path d="M28 24.5v7M26 26.2h3.2a1.4 1.4 0 0 1 0 2.8H26.8a1.4 1.4 0 0 0 0 2.8H30" stroke="#ff7900" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+/** Le logo d'un moyen de paiement (MVola ou Orange Money). */
+export function PayMethodLogo({ method, size = 16 }: { method: PayMethod; size?: number }) {
+  return method === "orange" ? <OrangeMoneyLogo size={size} /> : <MvolaLogo size={size} />;
 }
 
 /** Le petit logo MVola, à mettre devant le mot "MVola". */

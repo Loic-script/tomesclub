@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { PaymentDialog } from "@/components/payment-dialog";
+import type { PayMethod } from "@/lib/payment-methods";
 import { EventDetailsSheet, type EventDetails } from "./event-details-sheet";
 import { registerToEvent } from "./actions";
 
@@ -24,6 +25,7 @@ export function RegisterButton({
     label: string;
     paid: boolean;
     mvola: string | null;
+    orange?: string | null;
     receiver: string | null;
   } | null;
   /** Les détails de l'événement : montrés (description complète) avant de s'inscrire. */
@@ -36,7 +38,7 @@ export function RegisterButton({
   const [showing, setShowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function set(on: boolean, proof?: { ref: string; proofId: string | null }) {
+  function set(on: boolean, proof?: { method: PayMethod; ref: string; proofId: string | null }) {
     setError(null);
     setCurrent(on);
     startTransition(async () => {
@@ -145,14 +147,15 @@ export function RegisterButton({
         <PaymentDialog
           eyebrow="Paid event"
           amountLabel={payment.label}
-          intro={`This event costs ${payment.label}. Send it to the admin by MVola. The admin checks it and confirms your place.`}
+          intro={`This event costs ${payment.label}. Send it to the admin by MVola or Orange Money. The admin checks it and confirms your place.`}
           mvola={payment.mvola}
+          orange={payment.orange ?? null}
           receiver={payment.receiver}
           initial={null}
           onCancel={() => setPaying(false)}
           onPaid={(value) => {
             setPaying(false);
-            set(true, { ref: value.ref, proofId: value.proofId });
+            set(true, { method: value.method, ref: value.ref, proofId: value.proofId });
           }}
         />
       )}

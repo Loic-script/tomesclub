@@ -82,6 +82,7 @@ async function AdminRooms() {
                 payment:
                   room.paymentRef || room.paymentProofId
                     ? {
+                        method: room.paymentMethod,
                         ref: room.paymentRef,
                         proofId: room.paymentProofId,
                         amount: `${new Intl.NumberFormat("fr-FR").format(room.paymentAmount ?? 0)} Ar`,

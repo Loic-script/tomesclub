@@ -1,5 +1,6 @@
 import "server-only";
 import { getActivity } from "@/lib/activities";
+import { asPayMethod } from "@/lib/payment-methods";
 import {
   DEFAULT_PEOPLE,
   MAX_DURATION,
@@ -62,7 +63,7 @@ export async function readRoomForm(formData: FormData): Promise<NewRoom | string
       ? [...new Set(formData.getAll("invite").map(String).filter(Boolean))].slice(0, 50)
       : [],
     // Le paiement (vérifié par l'action du membre ; le montant est mis par le serveur).
-    paymentMethod: isPrivate ? "mvola" : null,
+    paymentMethod: isPrivate ? asPayMethod(formData.get("paymentMethod")) : null,
     paymentRef: isPrivate ? text(formData, "paymentRef", 60) || null : null,
     paymentProofId: isPrivate ? text(formData, "paymentProofId", 60) || null : null,
     paymentAmount: null,

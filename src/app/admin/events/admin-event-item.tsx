@@ -49,6 +49,7 @@ export type AdminEventView = {
     name: string;
     hasPhoto: boolean;
     paid: boolean;
+    paymentMethod?: string | null;
     paymentRef?: string | null;
     paymentProofId?: string | null;
   }[];
@@ -475,6 +476,7 @@ function RegisteredRow({
             amountLabel: formatEventPrice(event),
             reference: person.paymentRef ?? null,
             proofId: person.paymentProofId ?? null,
+            method: person.paymentMethod ?? null,
             confirmed: paid,
           }}
           actions={

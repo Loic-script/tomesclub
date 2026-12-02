@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { PaymentDialog } from "@/components/payment-dialog";
+import { PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
 import {
   FREE_MODULES,
   formatAriary,
@@ -28,6 +28,7 @@ export function LessonsSection({
   myLevel,
   initialPack,
   mvola,
+  orange,
   receiver,
 }: {
   packs: LessonPack[];
@@ -36,6 +37,7 @@ export function LessonsSection({
   myLevel: string;
   initialPack: PackId;
   mvola: string | null;
+  orange: string | null;
   receiver: string | null;
 }) {
   const router = useRouter();
@@ -58,11 +60,11 @@ export function LessonsSection({
   }
   const move = (step: number) => setFocus((f) => Math.min(modules.length - 1, Math.max(0, f + step)));
 
-  function sendPayment(value: { ref: string; proofId: string | null }) {
+  function sendPayment(value: PaymentDraft) {
     setPaying(false);
     setError("");
     startTransition(async () => {
-      const result = await buyLessonsAction(pack.id, value);
+      const result = await buyLessonsAction(pack.id, { method: value.method, ref: value.ref, proofId: value.proofId });
       if (result.error) setError(result.error);
       router.refresh();
     });
@@ -357,8 +359,9 @@ export function LessonsSection({
         <PaymentDialog
           eyebrow={`Lessons · ${pack.label} ${pack.name}`}
           amountLabel={formatAriary(pack.price)}
-          intro={`Unlock all the premium modules of ${pack.label} for ${formatAriary(pack.price)}. Send it to the admin by MVola. The admin checks it and opens the modules.`}
+          intro={`Unlock all the premium modules of ${pack.label} for ${formatAriary(pack.price)}. Send it to the admin by MVola or Orange Money. The admin checks it and opens the modules.`}
           mvola={mvola}
+          orange={orange}
           receiver={receiver}
           initial={null}
           onCancel={() => setPaying(false)}

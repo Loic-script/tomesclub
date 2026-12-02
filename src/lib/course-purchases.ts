@@ -3,6 +3,7 @@ import { notifyAdmin } from "@/lib/admin-notifications";
 import { findPack, formatAriary, isFreeModule, LESSON_PACKS, type PackId, type PackStatus } from "@/lib/lessons-shared";
 import { notifyMembers } from "@/lib/notifications";
 import { isOwnProof } from "@/lib/payment-proofs";
+import { asPayMethod, PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
 
 // L'achat des modules premium d'un niveau : le membre paie par MVola (référence et/ou capture),
@@ -39,13 +40,13 @@ export async function canOpenModule(userId: string, packId: string, n: number): 
 export async function requestCoursePurchase(
   user: { id: string; name: string },
   packId: string,
-  payment: { ref: string; proofId: string | null },
+  payment: { method: PayMethod; ref: string; proofId: string | null },
 ): Promise<string | null> {
   const pack = findPack(packId);
   if (!pack) return "This level does not exist.";
   const ref = payment.ref.trim().slice(0, 60);
   const proofId = payment.proofId && (await isOwnProof(payment.proofId, user.id)) ? payment.proofId : null;
-  if (ref.length < 4 && !proofId) return "Give the MVola reference or a screenshot of the payment.";
+  if (ref.length < 4 && !proofId) return "Give the payment reference or a screenshot of the payment.";
 
   const open = await prisma.coursePurchase.findFirst({
     where: { userId: user.id, pack: pack.id, status: { in: ["pending", "paid"] } },
@@ -55,12 +56,12 @@ export async function requestCoursePurchase(
   if (open?.status === "pending") return "Your payment is already waiting for the admin.";
 
   await prisma.coursePurchase.create({
-    data: { userId: user.id, pack: pack.id, amount: pack.price, paymentRef: ref || null, paymentProofId: proofId },
+    data: { userId: user.id, pack: pack.id, amount: pack.price, paymentMethod: payment.method, paymentRef: ref || null, paymentProofId: proofId },
   });
   await notifyAdmin({
     kind: "payment",
     title: `Lesson payment · ${pack.label} ${pack.name}`,
-    body: `${user.name} · ${formatAriary(pack.price)}${ref ? ` · ref ${ref}` : " · screenshot"}`,
+    body: `${user.name} · ${formatAriary(pack.price)} · ${PAY_METHOD_NAMES[payment.method]}${ref ? ` · ref ${ref}` : " · screenshot"}`,
     link: "/admin/payments",
   });
   return null;
@@ -71,6 +72,7 @@ export type CoursePaymentRow = {
   pack: PackId;
   packLabel: string;
   amount: number;
+  paymentMethod: PayMethod;
   paymentRef: string | null;
   paymentProofId: string | null;
   status: PackStatus;
@@ -96,6 +98,7 @@ export async function listCoursePayments(take = 60): Promise<CoursePaymentRow[]>
       pack: (pack?.id ?? "A1") as PackId,
       packLabel: pack ? `${pack.label} · ${pack.name}` : row.pack,
       amount: row.amount,
+      paymentMethod: asPayMethod(row.paymentMethod),
       paymentRef: row.paymentRef,
       paymentProofId: row.paymentProofId,
       status: row.status as PackStatus,

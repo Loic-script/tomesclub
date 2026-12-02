@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
-import { MvolaLogo, ScreenshotIcon } from "@/components/payment-dialog";
+import { PayMethodLogo, ScreenshotIcon } from "@/components/payment-dialog";
+import { asPayMethod, PAY_METHOD_NAMES } from "@/lib/payment-methods";
 import { PaymentCheckDialog } from "../payment-check-dialog";
 import { userTypeLabel } from "@/lib/onboarding-options";
 import { approvePrivateRoomAction, refusePrivateRoomAction } from "./actions";
@@ -23,6 +24,7 @@ export type PendingRoomView = {
   askedLabel: string;
   /** Le paiement annoncé par l'hôte : à vérifier sur le téléphone de l'admin. */
   payment: {
+    method: string | null;
     ref: string | null;
     proofId: string | null;
     amount: string;
@@ -75,7 +77,7 @@ function PendingRow({ room }: { room: PendingRoomView }) {
           </p>
           {room.payment ? (
             <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30">
-              Paid {room.payment.amount} by <MvolaLogo /> <strong>MVola</strong>
+              Paid {room.payment.amount} by <PayMethodLogo method={asPayMethod(room.payment.method)} /> <strong>{PAY_METHOD_NAMES[asPayMethod(room.payment.method)]}</strong>
               {room.payment.ref && (
                 <>
                   {" "}
@@ -140,6 +142,7 @@ function PendingRow({ room }: { room: PendingRoomView }) {
             reference: room.payment.ref,
             proofId: room.payment.proofId,
             confirmed: false,
+            method: room.payment.method,
           }}
           actions={
             <>

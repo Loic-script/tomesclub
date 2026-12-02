@@ -2,6 +2,7 @@ import "server-only";
 import { notifyAdmin } from "@/lib/admin-notifications";
 import { formatEventPrice } from "@/lib/event-price";
 import { notifyMembers } from "@/lib/notifications";
+import { asPayMethod, PAY_METHOD_NAMES } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
 
 // Les inscriptions aux événements : un membre s'inscrit (ou se désinscrit).
@@ -19,6 +20,7 @@ export type EventPerson = {
   /** Événement payant : l'admin a confirmé le paiement. */
   paid: boolean;
   /** Pour l'admin seulement : la référence MVola et/ou la capture donnée par le membre. */
+  paymentMethod?: string | null;
   paymentRef?: string | null;
   paymentProofId?: string | null;
 };
@@ -49,6 +51,7 @@ export async function getEventRegistrations(
     select: {
       eventId: true,
       paidAt: true,
+      paymentMethod: true,
       paymentRef: true,
       paymentProofId: true,
       user: {
@@ -75,7 +78,7 @@ export async function getEventRegistrations(
       hasPhoto: Boolean(profile?.photoType),
       paid: Boolean(row.paidAt),
       ...(withPayment
-        ? { paymentRef: row.paymentRef, paymentProofId: row.paymentProofId }
+        ? { paymentMethod: row.paymentMethod, paymentRef: row.paymentRef, paymentProofId: row.paymentProofId }
         : {}),
     });
     if (row.user.id === viewerId) {
@@ -94,7 +97,7 @@ export async function setEventRegistration(
   userId: string,
   eventId: string,
   on: boolean,
-  payment?: { ref: string | null; proofId: string | null },
+  payment?: { method?: string | null; ref: string | null; proofId: string | null },
 ): Promise<boolean> {
   const event = await prisma.event.findFirst({
     where: { id: eventId, kind: "event", status: "published" },
@@ -119,6 +122,7 @@ export async function setEventRegistration(
       eventId,
       userId,
       status: REGISTERED,
+      paymentMethod: payment ? (payment.method ?? "mvola") : null,
       paymentRef: payment?.ref ?? null,
       paymentProofId: payment?.proofId ?? null,
     },
@@ -139,7 +143,7 @@ export async function setEventRegistration(
     kind: "event",
     title: `${name ?? "A member"} registered`,
     body: payment
-      ? `${event.title} · paid by MVola${payment.ref ? ` (ref ${payment.ref})` : ""}${payment.proofId ? " · screenshot" : ""}`
+      ? `${event.title} · paid by ${PAY_METHOD_NAMES[asPayMethod(payment.method)]}${payment.ref ? ` (ref ${payment.ref})` : ""}${payment.proofId ? " · screenshot" : ""}`
       : event.title,
     link: "/admin/events",
   });

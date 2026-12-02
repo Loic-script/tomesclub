@@ -5,6 +5,7 @@ import { markAdminTabRead } from "@/lib/admin-notifications";
 import { listCoursePayments } from "@/lib/course-purchases";
 import { formatEventPrice } from "@/lib/event-price";
 import { formatAriary } from "@/lib/lessons-shared";
+import { asPayMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
 import { listPendingRooms } from "@/lib/private-rooms";
 import { CheckIcon, WalletIcon } from "../admin-icons";
@@ -45,6 +46,7 @@ async function AdminPayments() {
         eventId: true,
         userId: true,
         paidAt: true,
+        paymentMethod: true,
         paymentRef: true,
         paymentProofId: true,
         createdAt: true,
@@ -65,6 +67,7 @@ async function AdminPayments() {
       hasPhoto: c.member.hasPhoto,
       context: `Lessons · ${c.packLabel}`,
       amountLabel: formatAriary(c.amount),
+      method: c.paymentMethod,
       reference: c.paymentRef,
       proofId: c.paymentProofId,
       when: timeAgo(c.createdAt),
@@ -80,6 +83,7 @@ async function AdminPayments() {
       hasPhoto: Boolean(e.user.profile?.photoType),
       context: `Event · ${e.event.title}`,
       amountLabel: formatEventPrice(e.event),
+      method: asPayMethod(e.paymentMethod),
       reference: e.paymentRef,
       proofId: e.paymentProofId,
       when: timeAgo(e.createdAt),
@@ -97,6 +101,7 @@ async function AdminPayments() {
         hasPhoto: false,
         context: `Private room · ${r.name}`,
         amountLabel: r.paymentAmount ? formatAriary(r.paymentAmount) : "—",
+        method: asPayMethod(r.paymentMethod),
         reference: r.paymentRef,
         proofId: r.paymentProofId,
         when: timeAgo(r.createdAt),

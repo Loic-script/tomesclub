@@ -7,6 +7,7 @@ import { endEventLive, startEventLive } from "@/lib/event-live";
 import { readEventForm } from "@/lib/event-form";
 import { setEventRegistration } from "@/lib/event-responses";
 import { canProposeEvents, isEventHost, proposeEvent } from "@/lib/member-events";
+import { asPayMethod } from "@/lib/payment-methods";
 import { isOwnProof } from "@/lib/payment-proofs";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
@@ -19,7 +20,7 @@ import { requireMember } from "@/lib/session";
 export async function registerToEvent(
   eventId: string,
   on: boolean,
-  payment?: { ref?: string | null; proofId?: string | null },
+  payment?: { method?: string | null; ref?: string | null; proofId?: string | null },
 ): Promise<string | null> {
   const user = await requireMember();
   if (on !== true) {
@@ -37,9 +38,9 @@ export async function registerToEvent(
   const proofId =
     typeof payment?.proofId === "string" && (await isOwnProof(payment.proofId, user.id)) ? payment.proofId : null;
   if (ref.length < 4 && !proofId) {
-    return "Please pay with MVola, then give the reference or a screenshot of the payment.";
+    return "Please pay with MVola or Orange Money, then give the reference or a screenshot of the payment.";
   }
-  await setEventRegistration(user.id, eventId, true, { ref: ref || null, proofId });
+  await setEventRegistration(user.id, eventId, true, { method: asPayMethod(payment?.method), ref: ref || null, proofId });
   return null;
 }
 

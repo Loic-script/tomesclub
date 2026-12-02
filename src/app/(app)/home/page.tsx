@@ -187,6 +187,7 @@ async function HomeDashboard() {
                                 label: formatEventPrice(event),
                                 paid: mine?.minePaid ?? false,
                                 mvola: account.mvola,
+                                orange: account.orange,
                                 receiver: account.receiver,
                               }
                             : null

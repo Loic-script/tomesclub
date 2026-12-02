@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MemberAvatar } from "@/components/member-avatar";
-import { MvolaLogo } from "@/components/payment-dialog";
+import { PayMethodLogo } from "@/components/payment-dialog";
+import { asPayMethod, PAY_METHOD_NAMES } from "@/lib/payment-methods";
 
 // La petite fenêtre "Payment check" de l'admin : qui a payé, combien, la référence MVola
 // et la capture d'écran en grand. Les boutons (confirmer, refuser...) viennent de l'écran qui l'ouvre.
@@ -20,6 +21,8 @@ export type PaymentCheck = {
   proofId: string | null;
   /** Déjà confirmé par l'admin ? */
   confirmed: boolean;
+  /** Comment le membre a payé : mvola | orange (par défaut MVola) */
+  method?: string | null;
 };
 
 export function PaymentCheckDialog({
@@ -35,6 +38,7 @@ export function PaymentCheckDialog({
   const [copied, setCopied] = useState(false);
   const [imageError, setImageError] = useState(false);
   const proofUrl = check.proofId ? `/api/payment-proofs/${check.proofId}` : null;
+  const method = asPayMethod(check.method);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -68,9 +72,13 @@ export function PaymentCheckDialog({
         aria-label="Payment check"
         className="anim-pop flex max-h-[92dvh] w-full max-w-sm flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#22102f] text-white shadow-2xl shadow-black/60"
       >
-        {/* En-tête jaune MVola */}
-        <div className="relative flex items-center gap-3 bg-gradient-to-br from-[#ffd400] to-[#f5b800] px-4 py-3.5 text-[#1b1b1b]">
-          <MvolaLogo size={36} />
+        {/* En-tête : jaune pour MVola, orange pour Orange Money */}
+        <div
+          className={`relative flex items-center gap-3 px-4 py-3.5 ${
+            method === "orange" ? "bg-gradient-to-br from-[#ff7900] to-[#f15a00] text-white" : "bg-gradient-to-br from-[#ffd400] to-[#f5b800] text-[#1b1b1b]"
+          }`}
+        >
+          <PayMethodLogo method={method} size={36} />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70">Payment check</p>
             <p className="break-words text-sm font-extrabold">{check.context}</p>
@@ -112,7 +120,7 @@ export function PaymentCheckDialog({
 
           {/* La référence */}
           <div className="rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/10">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">MVola reference</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">{PAY_METHOD_NAMES[method]} reference</p>
             {check.reference ? (
               <div className="mt-1 flex items-center gap-2">
                 <code className="min-w-0 flex-1 break-words font-mono text-base font-bold tracking-wide">{check.reference}</code>

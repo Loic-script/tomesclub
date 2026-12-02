@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
-import { MvolaLogo } from "@/components/payment-dialog";
+import { PayMethodLogo } from "@/components/payment-dialog";
+import { PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
 import { setPaidAction } from "../events/actions";
 import { PaymentCheckDialog } from "../payment-check-dialog";
 import { decideCoursePaymentAction } from "./actions";
@@ -20,6 +21,7 @@ export type PaymentItem = {
   hasPhoto: boolean;
   context: string;
   amountLabel: string;
+  method: PayMethod;
   reference: string | null;
   proofId: string | null;
   when: string;
@@ -61,7 +63,7 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
                 <MemberAvatar userId={item.memberId} name={item.memberName} hasPhoto={item.hasPhoto} size="size-10" />
               ) : (
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10">
-                  <MvolaLogo size={22} />
+                  <PayMethodLogo method={item.method} size={22} />
                 </span>
               )}
               <span className="min-w-0 flex-1">
@@ -72,7 +74,7 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
                   </span>
                 </span>
                 <span className="block truncate text-[12.5px] text-white/60">
-                  {item.context} · {item.reference ? `ref ${item.reference}` : item.proofId ? "screenshot" : "no reference"} · {item.when}
+                  {item.context} · {PAY_METHOD_NAMES[item.method]} · {item.reference ? `ref ${item.reference}` : item.proofId ? "screenshot" : "no reference"} · {item.when}
                 </span>
               </span>
               <span className="shrink-0 text-right">
@@ -96,6 +98,7 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
             reference: open.reference,
             proofId: open.proofId,
             confirmed: open.status === "paid",
+            method: open.method,
           }}
           actions={
             open.kind === "room" ? (

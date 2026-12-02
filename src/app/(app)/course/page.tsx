@@ -101,6 +101,7 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
           myLevel={test.level}
           initialPack={initialPack}
           mvola={payment.mvola}
+          orange={payment.orange}
           receiver={payment.receiver}
         />
 

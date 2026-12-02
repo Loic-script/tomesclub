@@ -50,12 +50,12 @@ export const DEFAULT_GUIDE: GuideStepData[] = [
   {
     icon: "rooms",
     title: "Rooms: talk in a group",
-    body: "Join an open room, or create your own: choose an activity, a theme and a duration (1 to 60 minutes). The host can show files (PDF, pictures) to everyone. A private room is only for the people you invite: everyone can create one, but it needs a payment by MVola and the admin's approval before it opens. You can also schedule a public room for later: everyone sees it under Scheduled with a countdown, taps Participate to get a reminder, and the room opens by itself at the time.",
+    body: "Join an open room, or create your own: choose an activity, a theme and a duration (1 to 60 minutes). The host can show files (PDF, pictures) to everyone. A private room is only for the people you invite: everyone can create one, but it needs a payment by MVola or Orange Money and the admin's approval before it opens. You can also schedule a public room for later: everyone sees it under Scheduled with a countdown, taps Participate to get a reminder, and the room opens by itself at the time.",
   },
   {
     icon: "calendar",
     title: "Events: classes and news",
-    body: "Events lists the next classes. Tap Register to take your place. For a paid event, pay by MVola, then send the reference or a screenshot: you can join the live only after the admin confirms your payment. You get a reminder 24 hours before the event.",
+    body: "Events lists the next classes. Tap Register to take your place. For a paid event, pay by MVola or Orange Money, then send the reference or a screenshot: you can join the live only after the admin confirms your payment. You get a reminder 24 hours before the event.",
   },
   {
     icon: "ring",

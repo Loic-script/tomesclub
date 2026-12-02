@@ -3,7 +3,8 @@
 import { UiDice } from "@/components/ui-icons";
 import { useActionState, useState, type ReactNode } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
-import { MvolaLogo, PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
+import { PayMethodLogo, PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
+import { PAY_METHOD_NAMES } from "@/lib/payment-methods";
 import { MemberAvatar } from "@/components/member-avatar";
 import {
   DEFAULT_DURATION,
@@ -27,7 +28,7 @@ const VISIBILITIES = [
 export type PrivateMode = "locked" | "approval" | "direct";
 export type InviteChoice = { id: string; name: string; hasPhoto: boolean };
 /** Le prix d'une salle privée et le numéro MVola de l'admin. */
-export type PaymentInfo = { price: number; mvola: string | null; receiver: string | null };
+export type PaymentInfo = { price: number; mvola: string | null; orange?: string | null; receiver: string | null };
 
 const formatAr = (amount: number) => `${new Intl.NumberFormat("fr-FR").format(amount)} Ar`;
 
@@ -561,11 +562,11 @@ function RoomOptions({
       {/* ----- Salle privée : le paiement annoncé ----- */}
       {visibility === "private" && needsPayment && paid && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/30">
-          <input type="hidden" name="paymentMethod" value="mvola" />
+          <input type="hidden" name="paymentMethod" value={paid.method} />
           <input type="hidden" name="paymentRef" value={paid.ref} />
           <input type="hidden" name="paymentProofId" value={paid.proofId ?? ""} />
           <span>
-            {formatAr(payment!.price)} paid by <MvolaLogo /> <strong>MVola</strong>
+            {formatAr(payment!.price)} paid by <PayMethodLogo method={paid.method} /> <strong>{PAY_METHOD_NAMES[paid.method]}</strong>
             {paid.ref && (
               <>
                 {" "}· ref <code className="font-mono">{paid.ref}</code>
@@ -582,8 +583,9 @@ function RoomOptions({
         <PaymentDialog
           eyebrow="Private room"
           amountLabel={formatAr(payment.price)}
-          intro={`A private room costs ${formatAr(payment.price)}. Send it to the admin by MVola. The admin checks it and opens your room.`}
+          intro={`A private room costs ${formatAr(payment.price)}. Send it to the admin by MVola or Orange Money. The admin checks it and opens your room.`}
           mvola={payment.mvola}
+          orange={payment.orange ?? null}
           receiver={payment.receiver}
           initial={paid}
           onCancel={() => setPaying(false)}

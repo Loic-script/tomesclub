@@ -166,6 +166,7 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
                                   label: formatEventPrice(event),
                                   paid: registrations?.minePaid ?? false,
                                   mvola: account.mvola,
+                                  orange: account.orange,
                                   receiver: account.receiver,
                                 }
                               : null
