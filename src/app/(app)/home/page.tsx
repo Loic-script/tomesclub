@@ -387,11 +387,13 @@ function CourseTile({ level }: { level: Level | null }) {
         alt=""
         fill
         sizes="(max-width: 640px) 100vw, 512px"
-        className="course-flag -z-20 object-cover"
+        className="course-flag -z-20 object-cover brightness-[0.72] contrast-[1.08] saturate-[0.8]"
         priority
       />
-      {/* Un voile sombre pour bien lire le texte, et un reflet qui passe */}
-      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(14,10,40,0.92)_0%,rgba(30,10,45,0.78)_45%,rgba(122,8,46,0.35)_100%)]" />
+      {/* Le filtre : une teinte bordeaux, un voile sombre pour bien lire le texte, les bords assombris, un reflet */}
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[#5a0a33] mix-blend-color opacity-30" />
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(14,10,40,0.94)_0%,rgba(30,10,45,0.82)_45%,rgba(122,8,46,0.5)_100%)]" />
+      <span aria-hidden className="absolute inset-0 -z-10 shadow-[inset_0_0_60px_rgba(0,0,0,0.55)]" />
       <span aria-hidden className="tile-shine pointer-events-none absolute inset-0 -z-10" />
 
       <span className="flex items-start justify-between gap-3 p-4">
