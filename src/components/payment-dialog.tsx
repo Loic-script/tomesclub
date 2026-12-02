@@ -280,16 +280,17 @@ function Step({ n }: { n: number }) {
   );
 }
 
-/** Le petit badge Orange Money (dessin simple : un carré orange avec un téléphone et une pièce). */
+/** Le logo Orange Money (public/orange-money.png). */
 export function OrangeMoneyLogo({ size = 16 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden className="inline-block shrink-0 rounded-[28%] align-middle shadow-sm">
-      <rect width="40" height="40" rx="11" fill="#ff7900" />
-      <rect x="11" y="7" width="14" height="25" rx="3" fill="none" stroke="#fff" strokeWidth="2.6" />
-      <path d="M16 27.5h4" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="28" cy="28" r="7" fill="#fff" />
-      <path d="M28 24.5v7M26 26.2h3.2a1.4 1.4 0 0 1 0 2.8H26.8a1.4 1.4 0 0 0 0 2.8H30" stroke="#ff7900" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-    </svg>
+    <Image
+      src="/orange-money.png"
+      alt="Orange Money"
+      width={size}
+      height={size}
+      className="inline-block shrink-0 rounded-[22%] object-cover align-[-3px] shadow-sm"
+      style={{ width: size, height: size }}
+    />
   );
 }
 
