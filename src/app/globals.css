@@ -640,3 +640,11 @@ html.admin-chat-open .admin-bottom-nav {
 @media (prefers-reduced-motion: reduce) {
   .game-stars, .game-stars-2, .game-spin, .game-spin-rev, .game-nudge-l, .game-nudge-r, .game-blink, .game-type { animation: none; }
 }
+
+/* Tuile « Take an English course » : le drapeau ondule doucement, comme au vent */
+.course-flag { animation: course-flag 9s ease-in-out infinite alternate; transform-origin: 30% 50%; }
+@keyframes course-flag {
+  from { transform: scale(1.06) translate3d(0, 0, 0) skewY(0deg); }
+  to { transform: scale(1.12) translate3d(-2%, 1%, 0) skewY(-1.2deg); }
+}
+@media (prefers-reduced-motion: reduce) { .course-flag { animation: none; } }

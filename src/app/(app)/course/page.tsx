@@ -35,8 +35,8 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
   const payment = privateRoomPayment();
   const asked = typeof params.pack === "string" ? findPack(params.pack) : null;
   const mine = findPack(test.level);
-  const initialPack =
-    asked?.id ?? (mine && mine.modules.length > 0 ? mine.id : (LESSON_PACKS.find((p) => p.modules.length > 0)?.id ?? "A1"));
+  // L'onglet ouvert au départ : celui demandé dans l'adresse, sinon le niveau du membre (A2 -> onglet A2)
+  const initialPack = asked?.id ?? mine?.id ?? LESSON_PACKS[0].id;
 
   const weak = weakSections(test);
   const takenOn = new Date(test.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });

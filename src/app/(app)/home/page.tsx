@@ -24,7 +24,8 @@ import { prisma } from "@/lib/prisma";
 import { listOpenRooms } from "@/lib/rooms";
 import { requireMember } from "@/lib/session";
 import { latestPlacement } from "@/lib/placement";
-import { LEVEL_NAMES } from "@/lib/placement-shared";
+import { LEVEL_NAMES, type Level } from "@/lib/placement-shared";
+import Image from "next/image";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -232,18 +233,8 @@ async function HomeDashboard() {
 
         {/* Les tuiles de couleur, en mosaïque (deux hautes, quatre normales) avec le chiffre du moment */}
         <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5 [grid-auto-flow:dense]">
-          {/* Le cours d'anglais : mon niveau (ou le test à passer d'abord) */}
-          <Tile
-            href="/course"
-            title="Take an English course"
-            value={placement ? placement.level : "Test"}
-            unit={placement ? "your level" : "first"}
-            hint={placement ? `${LEVEL_NAMES[placement.level]} · lessons, videos & courses` : "Take the level test to start"}
-            tone="from-accent/60 via-brand/55 to-navy/70"
-            wide
-            delayMs={120}
-            icon={<CapIcon className="size-4" />}
-          />
+          {/* Le cours d'anglais : une tuile unique, avec le drapeau en couverture */}
+          <CourseTile level={placement?.level ?? null} />
           <Tile
             href="/calls"
             title="Calls"
@@ -374,6 +365,64 @@ function Tile({
       <span className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-white/85">
         <span className="flex size-6 items-center justify-center rounded-lg bg-white/20 backdrop-blur-sm transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-125">{icon}</span>
         <span className="break-words">{hint}</span>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * La tuile « Take an English course » : pas comme les autres. Le drapeau en couverture (qui bouge
+ * doucement comme au vent), un cadre doré, mon niveau dans un hexagone, et un bouton Start / Continue.
+ */
+function CourseTile({ level }: { level: Level | null }) {
+  return (
+    <Link
+      href="/course"
+      style={delay(120)}
+      className="anim-rise group relative isolate col-span-2 row-span-2 flex flex-col overflow-hidden rounded-[1.75rem] text-white shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)] ring-2 ring-[#e9c46a]/70 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_0_0_2px_#e9c46a,0_34px_60px_-20px_rgba(0,0,0,0.95)] active:scale-[0.98]"
+    >
+      {/* La couverture : le drapeau, qui ondule doucement */}
+      <Image
+        src="/course-cover.webp"
+        alt=""
+        fill
+        sizes="(max-width: 640px) 100vw, 512px"
+        className="course-flag -z-20 object-cover"
+        priority
+      />
+      {/* Un voile sombre pour bien lire le texte, et un reflet qui passe */}
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(14,10,40,0.92)_0%,rgba(30,10,45,0.78)_45%,rgba(122,8,46,0.35)_100%)]" />
+      <span aria-hidden className="tile-shine pointer-events-none absolute inset-0 -z-10" />
+
+      <span className="flex items-start justify-between gap-3 p-4">
+        <span className="rounded-full bg-[#e9c46a] px-2.5 py-1 font-display text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#2a0a1c]">
+          English course
+        </span>
+        {/* Mon niveau dans un hexagone doré */}
+        <span className="relative flex size-16 shrink-0 items-center justify-center transition-transform duration-500 group-hover:rotate-6 group-hover:scale-110">
+          <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 size-full drop-shadow-[0_0_12px_rgba(233,196,106,0.6)]">
+            <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" fill="#1a0f2e" fillOpacity="0.85" stroke="#e9c46a" strokeWidth="4" />
+          </svg>
+          <span className={`relative font-display font-extrabold text-[#f3d98b] ${level ? "text-xl" : "text-[11px] uppercase tracking-wider"}`}>
+            {level ?? "Test"}
+          </span>
+        </span>
+      </span>
+
+      <span className="mt-auto p-4 pt-0">
+        <span className="block font-display text-[1.75rem] font-extrabold leading-[1.05] drop-shadow">
+          Take an <span className="text-[#f3d98b]">English course</span>
+        </span>
+        <span className="mt-1.5 block text-[13px] font-medium text-white/80">
+          {level ? `${LEVEL_NAMES[level]} · lessons, videos & courses` : "Take the level test first, then start your lessons."}
+        </span>
+        <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-4 py-2 font-display text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#2a0a1c] shadow-[0_10px_22px_-10px_rgba(233,196,106,0.9)]">
+          <CapIcon className="size-4" />
+          {level ? "Continue" : "Start the test"}
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="size-4 transition-transform duration-300 group-hover:translate-x-1">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </span>
       </span>
     </Link>
   );

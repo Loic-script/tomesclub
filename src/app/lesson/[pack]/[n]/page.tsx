@@ -81,10 +81,13 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
             {next && (
               <Link
                 href={nextOpen ? `/lesson/${pack.id}/${next.n}` : `/course?pack=${pack.id}#lessons`}
+                aria-label={nextOpen ? `Next: Module ${next.n}, ${next.title}` : `Module ${next.n} is premium: unlock it`}
+                title={next.title}
                 className="flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-extrabold text-brand transition hover:-translate-y-0.5"
               >
-                {nextOpen ? "Next" : "Unlock next"}
-                {nextOpen ? <Chevron className="size-4" /> : <LockIcon className="size-3.5" />}
+                {!nextOpen && <LockIcon className="size-3.5" />}
+                Module {next.n}
+                <Chevron className="size-4" />
               </Link>
             )}
           </nav>
