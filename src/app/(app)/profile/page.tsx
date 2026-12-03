@@ -9,6 +9,8 @@ import { listFollowPeople } from "@/lib/follows";
 import { OCCUPATIONS, userTypeLabel } from "@/lib/onboarding-options";
 import { getFullProfile, getProfileFormInitial } from "@/lib/profile";
 import { requireMember } from "@/lib/session";
+import { memberBadge } from "@/lib/member-badges";
+import { StatusHex } from "@/components/status-hex";
 import { EditProfileLauncher } from "./edit-profile-launcher";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -25,11 +27,12 @@ export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
 
 async function ProfileHome({ searchParams }: { searchParams: PageProps<"/profile">["searchParams"] }) {
   const user = await requireMember();
-  const [profile, formInitial, params, follows] = await Promise.all([
+  const [profile, formInitial, params, follows, badge] = await Promise.all([
     getFullProfile(user.id),
     getProfileFormInitial(user.id),
     searchParams,
     listFollowPeople(user.id),
+    memberBadge(user.id),
   ]);
   if (!profile) return null; // impossible en pratique : requireMember vérifie déjà
 
@@ -124,18 +127,15 @@ async function ProfileHome({ searchParams }: { searchParams: PageProps<"/profile
               <h2 className="break-words font-display text-xl font-bold leading-tight text-navy sm:text-2xl">
                 {profile.firstName} {profile.lastName}
               </h2>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-400">
-                Tomes Club {userTypeLabel(profile.role).toLowerCase()}
-              </p>
+              {/* Mon statut et mon niveau, dans des hexagones dorés */}
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                <StatusHex title="Status">{userTypeLabel(profile.role)}</StatusHex>
+                {badge?.level && <StatusHex title="English level">{badge.level}</StatusHex>}
+              </div>
               {profile.roleRequest && (
-                <p className="mt-1 text-[11px] font-medium text-amber-600">
+                <p className="mt-1.5 text-[11px] font-medium text-amber-600">
                   {userTypeLabel(profile.roleRequest)} request: waiting for the admin
                 </p>
-              )}
-              {profile.englishLevel && (
-                <span className="mt-2 inline-block rounded-full bg-accent px-3 py-0.5 text-xs font-bold capitalize text-white shadow-sm">
-                  {profile.englishLevel} english
-                </span>
               )}
             </div>
 

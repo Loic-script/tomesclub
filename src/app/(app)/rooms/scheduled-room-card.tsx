@@ -19,6 +19,8 @@ export type ScheduledRoomView = {
   startsAt: string;
   whenLabel: string;
   hostName: string;
+  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » */
+  hostStatus?: string;
   hostId: string | null;
   hostHasPhoto: boolean;
   isMine: boolean;
@@ -103,6 +105,7 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
             <MemberAvatar userId={room.hostId} name={room.hostName} hasPhoto={room.hostHasPhoto} size="size-8" />
             <span className="min-w-0 text-xs text-white/60">
               Hosted by <b className="break-words text-white group-hover/host:text-accent">{room.hostName}</b>
+              {room.hostStatus && <span className="text-white/45"> · {room.hostStatus}</span>}
             </span>
           </Link>
         ) : (
@@ -110,6 +113,7 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
             {/* eslint-disable-next-line @next/next/no-img-element -- logo local */}
             <img src="/icons/icon-192.png" alt="" className="size-8 rounded-full ring-2 ring-accent/50" />
             Hosted by <b className="text-white">Coach Rindra</b>
+            <span className="text-white/45">· Coach</span>
           </span>
         )}
       </div>

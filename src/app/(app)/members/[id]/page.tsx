@@ -10,8 +10,10 @@ import { listFollowPeople } from "@/lib/follows";
 import { MemberAvatar } from "@/components/member-avatar";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { getPublicMemberProfile } from "@/lib/members";
-import { ENGLISH_LEVELS, OCCUPATIONS } from "@/lib/onboarding-options";
+import { ENGLISH_LEVELS, OCCUPATIONS, userTypeLabel } from "@/lib/onboarding-options";
 import { requireMember } from "@/lib/session";
+import { memberBadge } from "@/lib/member-badges";
+import { StatusHex } from "@/components/status-hex";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -42,7 +44,7 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const [member, follows] = await Promise.all([getPublicMemberProfile(id, me.id), listFollowPeople(id)]);
+  const [member, follows, badge] = await Promise.all([getPublicMemberProfile(id, me.id), listFollowPeople(id), memberBadge(id)]);
   if (!member) notFound();
 
   const level = ENGLISH_LEVELS.find((entry) => entry.value === member.englishLevel)?.label;
@@ -104,6 +106,14 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
               {member.country && <Flag country={member.country} />}
               {subLine}
             </p>
+          )}
+
+          {/* Son statut et, à côté, son niveau : dans des hexagones dorés */}
+          {badge && (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <StatusHex title="Status">{userTypeLabel(badge.role)}</StatusHex>
+              {badge.level && <StatusHex title="English level">{badge.level}</StatusHex>}
+            </div>
           )}
 
           {/* Il me suit déjà ? On le dit. */}

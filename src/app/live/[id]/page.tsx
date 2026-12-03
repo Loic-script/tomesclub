@@ -5,6 +5,7 @@ import { eventFilesKey } from "@/lib/event-price";
 import { listFilesForActivity } from "@/lib/activity-files";
 import { getActivity } from "@/lib/activities";
 import { countryCodeOf } from "@/lib/countries";
+import { memberBadge } from "@/lib/member-badges";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -63,15 +64,10 @@ async function whoIsJoining(
     where: { userId: user.id },
     select: { role: true, country: true },
   });
-  const role =
-    profile?.role === "teacher"
-      ? " · Teacher"
-      : profile?.role === "leader"
-        ? " · Leader"
-        : "";
+  // Le statut et le niveau s'affichent à côté du nom (métadonnée « status »)
   return {
     id: user.id,
-    name: `${user.firstName}${role}`,
+    name: user.firstName,
     coach: false,
     country: countryCodeOf(profile?.country),
   };
@@ -215,7 +211,7 @@ async function LiveEvent({
     createParticipantToken({
       identity: person.id,
       name: person.name,
-      metadata: JSON.stringify({ country: person.country }),
+      metadata: JSON.stringify({ country: person.country, status: person.coach ? "Coach" : ((await memberBadge(person.id))?.text ?? null) }),
       roomName: `${EVENT_ROOM_PREFIX}${event.id}`,
     }),
   ]);

@@ -8,6 +8,7 @@ import { VideoRoom } from "@/components/video-room";
 import { CALL_MINUTES, getCallForMember } from "@/lib/calls";
 import { createParticipantToken, getBrowserLiveKitUrl } from "@/lib/livekit";
 import { requireUser } from "@/lib/session";
+import { memberBadge } from "@/lib/member-badges";
 import { endCallForTime, hangUpBeforeStart, startCallCountdown } from "./actions";
 import Link from "next/link";
 
@@ -49,14 +50,17 @@ async function Room({ callId }: { callId: string }) {
   }
 
   // Mon pays : le drapeau à côté de mon nom dans la vidéo
-  const myProfile = await prisma.profile.findUnique({ where: { userId: user.id }, select: { country: true } });
+  const [myProfile, myBadge] = await Promise.all([
+    prisma.profile.findUnique({ where: { userId: user.id }, select: { country: true } }),
+    memberBadge(user.id),
+  ]);
   const [serverUrl, token] = await Promise.all([
     getBrowserLiveKitUrl(),
     createParticipantToken({
       identity: user.id,
       name: user.name,
       roomName: call.id,
-      metadata: JSON.stringify({ country: countryCodeOf(myProfile?.country) }),
+      metadata: JSON.stringify({ country: countryCodeOf(myProfile?.country), status: myBadge?.text ?? null }),
     }),
   ]);
 

@@ -2,6 +2,7 @@ import { UiAlarm, UiDoor, UiHourglass, UiLock } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { RoomWaiting } from "./room-waiting";
 import { countryCodeOf } from "@/lib/countries";
+import { memberBadge } from "@/lib/member-badges";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -73,8 +74,7 @@ async function whoIsJoining(
 /** Le nom dans la vidéo : "Admin", "Prénom · Teacher", "Prénom · Leader", "Prénom · Host" (créateur), ou le prénom. */
 function displayName(user: { firstName: string; coach: boolean; role: string }, hosting: boolean): string {
   if (user.coach) return "Admin";
-  if (user.role === "teacher") return `${user.firstName} · Teacher`;
-  if (user.role === "leader") return `${user.firstName} · Leader`;
+  // Le statut et le niveau s'affichent à côté du nom (métadonnée « status »)
   return hosting ? `${user.firstName} · Host` : user.firstName;
 }
 
@@ -201,7 +201,7 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
     createParticipantToken({
       identity: user.id,
       name: displayName(user, hosting),
-      metadata: JSON.stringify({ country: user.country }),
+      metadata: JSON.stringify({ country: user.country, status: user.coach ? "Coach" : ((await memberBadge(user.id))?.text ?? null) }),
       roomName: `${ROOM_PREFIX}${room.id}`,
     }),
   ]);

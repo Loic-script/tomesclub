@@ -6,6 +6,7 @@ import { notifyAllMembers, notifyMembers } from "@/lib/notifications";
 import { ringMembers } from "@/lib/rings";
 import { prisma } from "@/lib/prisma";
 import { getActivity } from "@/lib/activities";
+import { memberBadges } from "@/lib/member-badges";
 
 // Les salles de groupe (rooms), ouvertes à tous les membres.
 
@@ -21,6 +22,8 @@ export type OpenRoom = {
   name: string;
   topic: string | null;
   hostName: string;
+  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » (« Coach » pour l'admin) */
+  hostStatus: string;
   participants: number;
   isPrivate: boolean;
   isMine: boolean;
@@ -371,6 +374,7 @@ export async function listOpenRooms(
     ]),
   );
 
+  const hosts = await memberBadges(stillOpen.map((row) => row.createdById ?? ""));
   return stillOpen.map((row) => ({
     id: row.id,
     name: row.name,
@@ -378,6 +382,7 @@ export async function listOpenRooms(
     hostName: row.createdBy
       ? (row.createdBy.profile?.firstName ?? row.createdBy.name)
       : "Admin",
+    hostStatus: row.createdById ? (hosts.get(row.createdById)?.text ?? "Member") : "Coach",
     participants: participantsById.get(row.id) ?? 0,
     isPrivate: row.isPrivate,
     isMine: viewerId !== null && row.createdById === viewerId,
@@ -431,6 +436,8 @@ export type ScheduledRoom = {
   maxParticipants: number | null;
   startsAt: string;
   hostName: string;
+  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » (« Coach » pour l'admin) */
+  hostStatus: string;
   /** L'hôte (null = l'admin) et s'il a une photo */
   hostId: string | null;
   hostHasPhoto: boolean;
@@ -467,6 +474,7 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
       },
     },
   });
+  const hosts = await memberBadges(rows.map((row) => row.createdById ?? ""));
   const mine = viewerId
     ? new Set(
         (await prisma.roomRsvp.findMany({ where: { userId: viewerId, roomId: { in: rows.map((row) => row.id) } }, select: { roomId: true } })).map(
@@ -484,6 +492,7 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
     maxParticipants: row.maxParticipants,
     startsAt: row.scheduledFor!.toISOString(),
     hostName: row.createdBy ? (row.createdBy.profile?.firstName ?? row.createdBy.name) : "Admin",
+    hostStatus: row.createdById ? (hosts.get(row.createdById)?.text ?? "Member") : "Coach",
     hostId: row.createdById,
     hostHasPhoto: Boolean(row.createdBy?.profile?.photoType),
     isMine: viewerId !== null && row.createdById === viewerId,

@@ -192,7 +192,10 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
                             </p>
                           )}
                           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-white/55">
-                            <span>Hosted by {room.isMine ? "you" : room.hostName}</span>
+                            <span>
+                              Hosted by {room.isMine ? "you" : room.hostName}
+                              <span className="text-white/40"> · {room.hostStatus}</span>
+                            </span>
                             <span aria-hidden>·</span>
                             <span className="inline-flex items-center gap-1.5">
                               <PeopleDot />

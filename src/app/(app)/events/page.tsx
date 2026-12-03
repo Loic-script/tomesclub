@@ -15,6 +15,7 @@ import { MemberAvatar } from "@/components/member-avatar";
 import { eventIsLive } from "@/lib/event-live";
 import { formatEventPrice } from "@/lib/event-price";
 import { getEventRegistrations, type EventPerson } from "@/lib/event-responses";
+import { memberBadges } from "@/lib/member-badges";
 import { requireMember } from "@/lib/session";
 import { RegisterButton } from "./event-response-buttons";
 import { type EventDetails } from "./event-details-sheet";
@@ -75,10 +76,14 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
   }));
   // Le numéro MVola de l'admin (événements payants)
   const account = privateRoomPayment();
-  const registrationsById = await getEventRegistrations(
-    upcoming.map((event) => event.id),
-    user.id,
-  );
+  const [registrationsById, creators] = await Promise.all([
+    getEventRegistrations(
+      upcoming.map((event) => event.id),
+      user.id,
+    ),
+    // Le statut et le niveau de ceux qui ont créé les événements
+    memberBadges(upcoming.map((event) => event.createdById ?? "")),
+  ]);
 
   return (
     <>
@@ -140,6 +145,16 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
                           <h3 className="break-words pr-20 font-display text-lg font-bold uppercase leading-snug tracking-wide text-white">
                             {event.title}
                           </h3>
+                          {/* Qui l'a créé, avec son statut */}
+                          <p className="mt-1 text-xs text-white/55">
+                            By{" "}
+                            <b className="text-white/85">
+                              {event.createdBy ? (event.createdBy.profile?.firstName ?? event.createdBy.name) : "Coach Rindra"}
+                            </b>
+                            <span className="text-white/45">
+                              {" "}· {event.createdById ? (creators.get(event.createdById)?.text ?? "Member") : "Coach"}
+                            </span>
+                          </p>
                           {event.description && (
                             <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-white/75">
                               {event.description}
@@ -295,6 +310,9 @@ const EVENT_FIELDS = {
   isPaid: true,
   price: true,
   currency: true,
+  // Qui l'a créé (null = l'admin) : son prénom ; son statut est lu à part
+  createdById: true,
+  createdBy: { select: { name: true, profile: { select: { firstName: true } } } },
 } as const;
 
 /**

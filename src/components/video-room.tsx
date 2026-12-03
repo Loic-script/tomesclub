@@ -308,7 +308,7 @@ export function VideoRoom({
 function ParticipantFlags() {
   const room = useRoomContext();
   useEffect(() => {
-    const countryOf = (name: string): string | null => {
+    const infoOf = (name: string): { code: string | null; status: string | null } => {
       const people = [
         room.localParticipant,
         ...room.remoteParticipants.values(),
@@ -317,14 +317,15 @@ function ParticipantFlags() {
         (participant) => (participant.name || participant.identity) === name,
       );
       try {
-        const code = (
-          JSON.parse(person?.metadata || "{}") as { country?: string | null }
-        ).country;
-        return code && /^[A-Z]{2}$/.test(code) ? code.toLowerCase() : null;
+        const meta = JSON.parse(person?.metadata || "{}") as { country?: string | null; status?: string | null };
+        const code = meta.country && /^[A-Z]{2}$/.test(meta.country) ? meta.country.toLowerCase() : null;
+        const status = typeof meta.status === "string" && meta.status.trim() ? meta.status.trim().slice(0, 40) : null;
+        return { code, status };
       } catch {
-        return null;
+        return { code: null, status: null };
       }
     };
+    const countryOf = (name: string): string | null => infoOf(name).code;
     const paint = () => {
       for (const label of document.querySelectorAll<HTMLElement>(
         "[data-lk-participant-name]",
@@ -344,6 +345,25 @@ function ParticipantFlags() {
         flag.style.cssText =
           "width:1.1em;height:0.82em;margin-right:0.35em;border-radius:2px;background-size:cover;flex-shrink:0;vertical-align:-0.1em;";
         label.before(flag);
+      }
+      // Le statut et le niveau, juste après le nom : « · Student · A2 »
+      for (const label of document.querySelectorAll<HTMLElement>(
+        "[data-lk-participant-name]",
+      )) {
+        const status = infoOf(label.dataset.lkParticipantName ?? "").status;
+        const next = label.nextElementSibling as HTMLElement | null;
+        const has = next?.dataset.tcStatus !== undefined;
+        if (!status) {
+          if (has) next?.remove();
+          continue;
+        }
+        if (has && next?.dataset.tcStatus === status) continue;
+        if (has) next?.remove();
+        const tag = document.createElement("span");
+        tag.dataset.tcStatus = status;
+        tag.textContent = ` · ${status}`;
+        tag.style.cssText = "opacity:0.75;font-weight:500;margin-left:0.25em;white-space:nowrap;";
+        label.after(tag);
       }
     };
     paint();
