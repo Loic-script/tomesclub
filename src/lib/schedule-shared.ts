@@ -70,6 +70,20 @@ export function clash(a: SlotRef, b: SlotRef): boolean {
   return x[0] - gap < y[1] && y[0] - gap < x[1];
 }
 
+/**
+ * Le coach ne peut pas être à deux endroits à la fois : deux cases de formules différentes
+ * se gênent si elles tombent en même temps le même jour (30 min de trajet autour d'un cours à domicile).
+ * Une case ne se gêne pas elle-même.
+ */
+export function coachClash(a: SlotRef, b: SlotRef): boolean {
+  if (a.d !== b.d) return false;
+  if (a.c === b.c && a.t === b.t) return false;
+  const gap = a.c !== b.c && (a.c === "À domicile" || b.c === "À domicile") ? 30 : 0;
+  const x = tm(a.t);
+  const y = tm(b.t);
+  return x[0] - gap < y[1] && y[0] - gap < x[1];
+}
+
 /** La case est-elle encore libre, vu les réservations déjà prises ? */
 export function isFree(taken: SlotRef[], s: SlotRef): boolean {
   if (s.c === GROUP) return taken.filter((x) => x.c === s.c && x.d === s.d && x.t === s.t).length < GROUP_CAP;

@@ -6,6 +6,7 @@ import {
   DAYS,
   FORMATS,
   GROUP_CAP,
+  coachClash,
   MAX_ACTIVE,
   findFormat,
   isDay,
@@ -208,19 +209,32 @@ export async function updateCoach(id: string, data: { name?: string; active?: bo
   await prisma.coach.update({ where: { id }, data: { ...(name ? { name } : {}), ...(data.active === undefined ? {} : { active: data.active }) } });
 }
 
-/** Ouvrir (true) ou fermer (false) une case pour un coach. */
-export async function setSlotOpen(coachId: string, format: string, day: string, time: string, open: boolean) {
+/**
+ * Ouvrir (true) ou fermer (false) une case pour un coach.
+ * Le coach ne peut pas être à deux endroits à la fois : ouvrir une case ferme toute seule les cases
+ * des autres formules qui tombent en même temps, et c'est refusé si une réservation est déjà à cette heure.
+ * Rend un message pour l'admin (ce qui a été fermé, ou pourquoi c'est refusé), ou null.
+ */
+export async function setSlotOpen(coachId: string, format: string, day: string, time: string, open: boolean): Promise<string | null> {
   const s = slotOf({ c: format, d: day, t: time });
-  if (!s) return;
-  if (open) {
-    await prisma.scheduleSlot.upsert({
+  if (!s) return "Unknown slot.";
+  if (!open) {
+    await prisma.scheduleSlot.deleteMany({ where: { coachId, format: s.c, day: s.d, time: s.t } });
+    return null;
+  }
+  const [booked, opened] = await Promise.all([takenOf(coachId), openSlotsOf(coachId)]);
+  const blocking = booked.find((b) => coachClash(s, b));
+  if (blocking) return `Busy: ${blocking.c} on ${blocking.d} ${blocking.t} is already booked. Cancel that booking first.`;
+  const others = opened.filter((o) => coachClash(s, o));
+  await prisma.$transaction([
+    ...others.map((o) => prisma.scheduleSlot.deleteMany({ where: { coachId, format: o.c, day: o.d, time: o.t } })),
+    prisma.scheduleSlot.upsert({
       where: { coachId_format_day_time: { coachId, format: s.c, day: s.d, time: s.t } },
       create: { coachId, format: s.c, day: s.d, time: s.t },
       update: {},
-    });
-  } else {
-    await prisma.scheduleSlot.deleteMany({ where: { coachId, format: s.c, day: s.d, time: s.t } });
-  }
+    }),
+  ]);
+  return others.length ? `Closed automatically (same time): ${others.map((o) => `${o.c} ${o.t}`).join(", ")}.` : null;
 }
 
 export type AdminBooking = {

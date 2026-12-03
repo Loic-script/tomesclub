@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { adminCancelBooking, createCoach, setSlotOpen, updateCoach } from "@/lib/schedule";
 
-/** Ouvrir ou fermer une case de l'emploi du temps d'un coach. */
-export async function setSlotOpenAction(coachId: string, format: string, day: string, time: string, open: boolean): Promise<void> {
+/** Ouvrir ou fermer une case de l'emploi du temps d'un coach. Rend un message pour l'admin (ou null). */
+export async function setSlotOpenAction(coachId: string, format: string, day: string, time: string, open: boolean): Promise<string | null> {
   await requireAdmin();
-  await setSlotOpen(String(coachId), String(format), String(day), String(time), open === true);
+  const message = await setSlotOpen(String(coachId), String(format), String(day), String(time), open === true);
   refresh();
+  return message;
 }
 
 /** Annuler une réservation : la case redevient libre. */

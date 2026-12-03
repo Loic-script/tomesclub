@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { DAYS, FORMATS, clash, type SlotRef } from "@/lib/schedule-shared";
+import { DAYS, FORMATS, coachClash, type SlotRef } from "@/lib/schedule-shared";
 import type { AdminBooking } from "@/lib/schedule";
 import { cancelBookingAction, setSlotOpenAction } from "./actions";
 
@@ -28,17 +28,22 @@ export function ScheduleBoard({
   const [pending, startTransition] = useTransition();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [shown, setShown] = useState<{ d: string; t: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const f = FORMATS.find((x) => x.name === format) ?? FORMATS[0];
   const isOpen = (d: string, t: string) => open.some((s) => s.c === f.name && s.d === d && s.t === t);
   const here = (d: string, t: string) => bookings.filter((b) => b.format === f.name && b.day === d && b.time === t);
-  const busyOther = (d: string, t: string) =>
-    bookings.some((b) => !(b.format === f.name && b.day === d && b.time === t) && clash({ c: f.name, d, t }, { c: b.format, d: b.day, t: b.time }));
+  // Le coach ne peut pas être à deux endroits : la réservation (d'une autre case) qui bloque cette heure
+  const blockingBooking = (d: string, t: string) => bookings.find((b) => coachClash({ c: f.name, d, t }, { c: b.format, d: b.day, t: b.time }));
+  // La case d'une autre formule, ouverte à la même heure (elle se fermera si on ouvre celle-ci)
+  const openElsewhere = (d: string, t: string) => open.find((s) => s.c !== f.name && coachClash({ c: f.name, d, t }, s));
 
   function toggle(d: string, t: string) {
     const key = `${d}|${t}`;
     setBusyKey(key);
+    setNotice(null);
     startTransition(async () => {
-      await setSlotOpenAction(coachId, f.name, d, t, !isOpen(d, t));
+      const message = await setSlotOpenAction(coachId, f.name, d, t, !isOpen(d, t));
+      setNotice(message);
       setBusyKey(null);
     });
   }
@@ -73,9 +78,17 @@ export function ScheduleBoard({
         <Legend className="bg-emerald-400/25 ring-emerald-300/40" label="Open (click to close)" />
         <Legend className="bg-white/[0.05] ring-white/10" label="Closed (click to open)" />
         <Legend className="bg-[#e9c46a]/25 ring-[#e9c46a]/50" label="Booked" />
-        <Legend className="bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.08)_0_4px,transparent_4px_8px)] ring-white/10" label="Busy (other booking)" />
+        <Legend className="bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.08)_0_4px,transparent_4px_8px)] ring-white/10" label="Busy (booked in another format)" />
       </div>
-      {f.note && <p className="mb-3 text-xs text-white/50">{f.note}</p>}
+      <p className="mb-3 text-xs text-white/50">
+        A coach cannot be in two places at once: opening a slot closes the slots of the other formats at the same time.
+        {f.note && <> {f.note}</>}
+      </p>
+      {notice && (
+        <p role="status" className="mb-3 rounded-xl bg-amber-400/10 px-3.5 py-2.5 text-[13px] font-semibold text-amber-100 ring-1 ring-amber-300/30">
+          {notice}
+        </p>
+      )}
 
       {/* La grille : 7 jours */}
       <div className="overflow-x-auto rounded-2xl ring-1 ring-white/10">
@@ -87,7 +100,8 @@ export function ScheduleBoard({
                 {f.grid.map((t) => {
                   const people = here(d, t);
                   const o = isOpen(d, t);
-                  const other = !people.length && busyOther(d, t);
+                  const blocker = people.length ? undefined : blockingBooking(d, t);
+                  const elsewhere = o || blocker ? undefined : openElsewhere(d, t);
                   const loading = pending && busyKey === `${d}|${t}`;
                   const base = "flex w-full flex-col items-center rounded-xl px-1 py-2 text-center ring-1 transition disabled:opacity-50";
                   if (people.length)
@@ -105,24 +119,42 @@ export function ScheduleBoard({
                         {!o && <span className="text-[10px] text-amber-200/80">(closed for new)</span>}
                       </button>
                     );
+                  // Une réservation d'une autre formule tombe à cette heure : la case est bloquée
+                  if (blocker)
+                    return (
+                      <div
+                        key={t}
+                        title={`Booked: ${blocker.format} ${blocker.time} (${blocker.name})`}
+                        className={`${base} cursor-not-allowed bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0_4px,transparent_4px_8px)] ring-white/10`}
+                      >
+                        <span className="text-[12px] font-bold text-white/45">{t}</span>
+                        <span className="text-[10.5px] text-white/40">Busy · {blocker.format}</span>
+                      </div>
+                    );
                   return (
                     <button
                       key={t}
                       type="button"
                       disabled={loading}
                       onClick={() => toggle(d, t)}
-                      title={o ? "Click to close this slot" : "Click to open this slot"}
+                      title={
+                        o
+                          ? "Click to close this slot"
+                          : elsewhere
+                            ? `Open in ${elsewhere.c} (${elsewhere.t}). Click to open it here instead.`
+                            : "Click to open this slot"
+                      }
                       className={`${base} ${
                         o
                           ? "bg-emerald-400/20 ring-emerald-300/40 hover:bg-emerald-400/30"
-                          : other
-                            ? "bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0_4px,transparent_4px_8px)] ring-white/10 hover:ring-white/30"
+                          : elsewhere
+                            ? "bg-white/[0.03] ring-dashed ring-emerald-300/25 hover:bg-white/[0.08]"
                             : "bg-white/[0.03] ring-white/[0.08] hover:bg-white/[0.08]"
                       }`}
                     >
                       <span className={`text-[12px] font-bold ${o ? "text-emerald-100" : "text-white/55"}`}>{t}</span>
-                      <span className={`text-[10.5px] ${o ? "text-emerald-200/80" : "text-white/35"}`}>
-                        {loading ? "..." : o ? (other ? "Open · busy" : "Open") : other ? "Busy" : "Closed"}
+                      <span className={`text-[10.5px] ${o ? "text-emerald-200/80" : elsewhere ? "text-emerald-200/50" : "text-white/35"}`}>
+                        {loading ? "..." : o ? "Open" : elsewhere ? `Open in ${elsewhere.c}` : "Closed"}
                       </span>
                     </button>
                   );
