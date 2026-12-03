@@ -3,8 +3,9 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { isRole } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
-import { answerRoleRequest } from "@/lib/user-roles";
+import { answerRoleRequest, setRole } from "@/lib/user-roles";
 
 /** Supprime un membre et tout ce qui va avec (fiche, sessions, appels) — admin seulement. */
 export async function deleteMember(userId: string): Promise<void> {
@@ -32,9 +33,10 @@ export async function refuseRoleAction(userId: string): Promise<void> {
   refresh();
 }
 
-/** Remet un Leader / Teacher comme simple Member — admin seulement. */
-export async function resetRoleAction(userId: string): Promise<void> {
+/** Choisit le statut d'un utilisateur : Member, Student, Leader ou Teacher — admin seulement. */
+export async function setRoleAction(userId: string, role: string): Promise<void> {
   await requireAdmin();
-  await prisma.profile.updateMany({ where: { userId }, data: { role: "member", roleRequest: null } });
+  if (!isRole(role)) return;
+  await setRole(String(userId), role);
   refresh();
 }

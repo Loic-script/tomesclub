@@ -48,8 +48,24 @@ export const USER_TYPES = [
 
 export type UserType = (typeof USER_TYPES)[number]["value"];
 
+/**
+ * Tous les statuts. L admin peut donner n importe lequel à chaque utilisateur.
+ * Student ne se demande pas : un Member le devient tout seul en faisant l English course
+ * (un Leader ou un Teacher garde son statut).
+ */
+export const ROLES = [
+  { value: "member", label: "Member" },
+  { value: "student", label: "Student" },
+  { value: "leader", label: "Leader" },
+  { value: "teacher", label: "Teacher" },
+] as const;
+
+export type Role = (typeof ROLES)[number]["value"];
+
+export const isRole = (value: unknown): value is Role => ROLES.some((role) => role.value === value);
+
 export const userTypeLabel = (value: string | null | undefined): string =>
-  USER_TYPES.find((type) => type.value === value)?.label ?? "Member";
+  ROLES.find((role) => role.value === value)?.label ?? "Member";
 
 export const ENGLISH_LEVELS = [
   { value: "beginner", label: "Beginner", hint: "I am just starting" },

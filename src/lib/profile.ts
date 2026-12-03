@@ -138,9 +138,11 @@ export async function saveProfileFromForm(
   });
 
   // Le type : "member" est immédiat. Leader / Teacher restent en attente jusqu'à la validation.
+  // Un Student qui choisit "Member" reste Student (c'est un membre qui suit le cours).
   const currentRole = before?.role ?? "member";
   const roleRequest = userType === "member" || userType === currentRole ? null : userType;
-  const roleData = userType === "member" ? { role: "member", roleRequest } : { roleRequest };
+  const memberRole = currentRole === "student" ? "student" : "member";
+  const roleData = userType === "member" ? { role: memberRole, roleRequest } : { roleRequest };
   const newRequest = roleRequest !== null && roleRequest !== before?.roleRequest;
 
   await prisma.profile.upsert({
@@ -192,7 +194,8 @@ export async function getProfileFormInitial(userId: string): Promise<ProfileForm
     languages: profile.languages,
     englishLevel: profile.englishLevel ?? "",
     interests: profile.interests,
-    userType: profile.roleRequest ?? profile.role,
+    // Student n'est pas un choix du formulaire : il y apparaît comme "Member"
+    userType: profile.roleRequest ?? (profile.role === "student" ? "member" : profile.role),
     userTypePending: Boolean(profile.roleRequest),
     photoUrl: profile.photoType ? `/api/profile/photo/${userId}?v=${profile.updatedAt.getTime()}` : null,
   };

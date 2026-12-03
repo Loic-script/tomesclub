@@ -1,10 +1,42 @@
 import "server-only";
 import { notifyMembers } from "@/lib/notifications";
-import { userTypeLabel } from "@/lib/onboarding-options";
+import { userTypeLabel, type Role } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
 
-// Le type d'utilisateur (Member / Leader / Teacher).
+// Le type d'utilisateur (Member / Student / Leader / Teacher).
 // Tout le monde commence "member". Une demande Leader / Teacher attend la réponse de l'admin.
+// Student : automatique pour un Member qui fait l'English course, sans l'admin.
+// L'admin peut aussi choisir directement le statut de chacun.
+
+/**
+ * Le membre fait l'English course : un Member devient Student tout seul.
+ * Un Leader / Teacher (ou un Student) ne change pas. Rien à faire s'il n'y a pas encore de fiche.
+ */
+export async function becomeStudent(userId: string): Promise<void> {
+  // role "member" dans le filtre : seul un Member change, même si deux appels arrivent en même temps
+  const { count } = await prisma.profile.updateMany({ where: { userId, role: "member" }, data: { role: "student" } });
+  if (count === 0) return;
+  await notifyMembers([userId], {
+    kind: "announcement",
+    title: "You are now a Student!",
+    body: "You started the English course. Keep going!",
+    link: "/profile",
+  });
+}
+
+/** L'admin choisit le statut d'un utilisateur. Une demande en attente est close. Le membre est prévenu. */
+export async function setRole(userId: string, role: Role): Promise<void> {
+  const before = await prisma.profile.findUnique({ where: { userId }, select: { role: true } });
+  if (!before) return;
+  await prisma.profile.update({ where: { userId }, data: { role, roleRequest: null } });
+  if (before.role === role) return;
+  await notifyMembers([userId], {
+    kind: "announcement",
+    title: `You are now a ${userTypeLabel(role)}`,
+    body: "The admin changed your status.",
+    link: "/profile",
+  });
+}
 
 /** L'admin accepte ou refuse la demande. Le membre reçoit une notification. */
 export async function answerRoleRequest(userId: string, accept: boolean): Promise<void> {
