@@ -18,7 +18,9 @@ const SITE_ORIGINS = [
 
 function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get("origin");
-  const allowed = origin && (SITE_ORIGINS.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+  // En local, la page du site peut aussi être ouverte directement depuis le disque (file://, origine "null")
+  const localFile = origin === "null" && process.env.NODE_ENV !== "production";
+  const allowed = origin && (SITE_ORIGINS.includes(origin) || localFile || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
   return {
     Vary: "Origin",
     "Cache-Control": "no-store",

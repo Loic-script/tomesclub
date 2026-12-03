@@ -1,5 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
+import { notifyAdmin } from "@/lib/admin-notifications";
 import { notifyMembers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
@@ -213,10 +214,17 @@ export async function followMember(followerId: string, followingId: string): Pro
 
   await prisma.follow.create({ data: { followerId, followingId } });
 
-  // On prévient la personne suivie.
-  const follower = await prisma.user.findUnique({
-    where: { id: followerId },
-    select: { name: true },
+  // On prévient la personne suivie (et l admin, dans sa boîte « Inbox »).
+  const people = await prisma.user.findMany({
+    where: { id: { in: [followerId, followingId] } },
+    select: { id: true, name: true },
+  });
+  const follower = people.find((person) => person.id === followerId);
+  const followed = people.find((person) => person.id === followingId);
+  await notifyAdmin({
+    kind: "member",
+    title: `${follower?.name ?? "A member"} started following ${followed?.name ?? "a member"}`,
+    link: `/admin/members/${followingId}`,
   });
   await notifyMembers([followingId], {
     kind: "follow",
