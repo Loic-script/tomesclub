@@ -1,0 +1,38 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin";
+import { adminCancelBooking, createCoach, setSlotOpen, updateCoach } from "@/lib/schedule";
+
+/** Ouvrir ou fermer une case de l'emploi du temps d'un coach. */
+export async function setSlotOpenAction(coachId: string, format: string, day: string, time: string, open: boolean): Promise<void> {
+  await requireAdmin();
+  await setSlotOpen(String(coachId), String(format), String(day), String(time), open === true);
+  refresh();
+}
+
+/** Annuler une réservation : la case redevient libre. */
+export async function cancelBookingAction(id: string): Promise<void> {
+  await requireAdmin();
+  await adminCancelBooking(String(id));
+  refresh();
+}
+
+/** Ajouter un coach, puis ouvrir son emploi du temps. */
+export async function createCoachAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = await createCoach(String(formData.get("name") ?? ""));
+  if (id) redirect(`/admin/schedule?coach=${encodeURIComponent(id)}`);
+  refresh();
+}
+
+/** Renommer un coach, ou le cacher du site (inactif) / le remontrer. */
+export async function updateCoachAction(id: string, data: { name?: string; active?: boolean }): Promise<void> {
+  await requireAdmin();
+  await updateCoach(String(id), {
+    name: typeof data?.name === "string" ? data.name : undefined,
+    active: typeof data?.active === "boolean" ? data.active : undefined,
+  });
+  refresh();
+}

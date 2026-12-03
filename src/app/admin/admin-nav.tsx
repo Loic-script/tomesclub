@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SideRail, type RailItem } from "@/components/side-rail";
 import { adminSignOut } from "../(auth)/admin/login/actions";
-import { BellIcon, BookIcon, CalendarIcon, ChatIcon, GridIcon, LogoutIcon, RoomIcon, UsersIcon, WalletIcon } from "./admin-icons";
+import { BellIcon, BookIcon, CalendarIcon, ChatIcon, GridIcon, LogoutIcon, RoomIcon, UsersIcon, WalletIcon, ClockIcon } from "./admin-icons";
 
 /** Les pastilles : notifications pas lues + messages pas lus. */
 export type AdminBadges = {
@@ -16,6 +16,7 @@ export type AdminBadges = {
   rooms: number;
   events: number;
   payments: number;
+  schedule: number;
 };
 
 // Les onglets de l'espace admin : barre latérale (ordinateur) ou barre du bas (téléphone).
@@ -25,6 +26,7 @@ const TABS = [
   { href: "/admin/rooms", label: "Rooms", icon: RoomIcon, exact: false, badge: "rooms" },
   { href: "/admin/events", label: "Events", icon: CalendarIcon, exact: false, badge: "events" },
   { href: "/admin/payments", label: "Payments", icon: WalletIcon, exact: false, badge: "payments" },
+  { href: "/admin/schedule", label: "Schedule", icon: ClockIcon, exact: false, badge: "schedule" },
   { href: "/admin/messages", label: "Messages", icon: ChatIcon, exact: false, badge: "messages" },
   { href: "/admin/notifications", label: "Inbox", icon: BellIcon, exact: false, badge: "inbox" },
   { href: "/admin/guide", label: "Guide", icon: BookIcon, exact: false, badge: null },

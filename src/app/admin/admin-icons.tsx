@@ -126,6 +126,16 @@ export function LogoutIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+/** L'emploi du temps (menu Schedule) : une horloge. */
+export function ClockIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
 /** Les paiements (menu Payments) : un portefeuille. */
 export function WalletIcon({ className = "size-5" }: IconProps) {
   return (
@@ -190,6 +200,7 @@ export function KindIcon({ kind, className = "size-5" }: { kind: string; classNa
   if (kind === "message") return <ChatIcon className={className} />;
   if (kind === "role") return <UserPlusIcon className={className} />;
   if (kind === "payment") return <WalletIcon className={className} />;
+  if (kind === "booking") return <ClockIcon className={className} />;
   return <MegaphoneIcon className={className} />;
 }
 
@@ -206,6 +217,7 @@ const KIND_TONES: Record<string, string> = {
   message: "from-rose-500 to-rose-600", // message
   call: "from-cyan-500 to-cyan-600", // appel
   payment: "from-yellow-500 to-amber-600", // paiement MVola (leçons)
+  booking: "from-teal-500 to-teal-600", // réservation sur le site (emploi du temps)
 };
 
 export function kindTone(kind: string): string {

@@ -92,7 +92,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
 /** Les pastilles des onglets (0 sans session admin). */
 async function loadBadges(): Promise<AdminBadges> {
-  if (!(await isAdmin())) return { inbox: 0, messages: 0, overview: 0, members: 0, rooms: 0, events: 0, payments: 0 };
+  if (!(await isAdmin())) return { inbox: 0, messages: 0, overview: 0, members: 0, rooms: 0, events: 0, payments: 0, schedule: 0 };
   const [inbox, messages, tabs] = await Promise.all([
     countAdminUnread(),
     // Messages : les discussions des membres + le groupe, pas lus

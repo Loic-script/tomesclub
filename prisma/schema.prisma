@@ -627,3 +627,82 @@ model CoursePurchase {
   @@index([status, createdAt])
   @@map("course_purchase")
 }
+
+/// Un coach qui donne les cours réservés sur la page « Réserver » du site (Rindra, puis d'autres).
+model Coach {
+  /// Un identifiant court, utilisé dans l'adresse du site (ex : ?coach=rindra)
+  id        String         @id
+  name      String
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  slots     ScheduleSlot[]
+  bookings  SlotBooking[]
+
+  @@map("coach")
+}
+
+/// Un créneau ouvert à la réservation : un coach, une formule, un jour, une heure (chaque semaine).
+model ScheduleSlot {
+  id        String   @id @default(cuid())
+  coachId   String
+  coach     Coach    @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  /// La formule : En ligne | À domicile | Intensive | Entreprise | Group Class
+  format    String
+  /// lundi … dimanche
+  day       String
+  /// ex : "08h30 – 10h00"
+  time      String
+  createdAt DateTime @default(now())
+
+  @@unique([coachId, format, day, time])
+  @@map("schedule_slot")
+}
+
+/// Une réservation faite sur le site (ou par l'admin). Le code de 6 lettres sert à la retrouver.
+model SlotBooking {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  coachId     String
+  coach       Coach     @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  format      String
+  day         String
+  time        String
+  name        String
+  /// Le numéro WhatsApp (chiffres seulement)
+  phone       String
+  email       String?
+  /// Le nombre de séances prévues (une par semaine)
+  sessions    Int       @default(1)
+  /// Le numéro de la facture pro forma téléchargée avant la réservation
+  invoiceNo   String?
+  /// active | cancelled
+  status      String    @default("active")
+  createdAt   DateTime  @default(now())
+  cancelledAt DateTime?
+
+  @@index([coachId, status])
+  @@index([phone, status])
+  @@map("slot_booking")
+}
+
+/// Une facture pro forma téléchargée sur la page « Réserver » (l'admin peut la relire).
+model ProformaInvoice {
+  /// Le numéro, ex : PF-20261203-0427
+  no        String   @id
+  coachId   String?
+  name      String
+  phone     String
+  format    String
+  /// La ligne de la facture, ex : « Cours particuliers en ligne – forfait de 40 h (tarif : 420.000,00 Ar) »
+  label     String
+  quantity  Int      @default(1)
+  /// Montants en Ariary
+  total     Int
+  deposit   Int      @default(0)
+  /// Les créneaux souhaités, en texte
+  slots     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("proforma_invoice")
+}

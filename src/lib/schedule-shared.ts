@@ -1,0 +1,77 @@
+// L'emploi du temps des cours (page « Réserver » du site misterrindra.mg) : les jours, les formules,
+// leur grille d'heures et les règles « libre / occupé ». Mêmes règles que la page du site.
+// Utilisable côté serveur et navigateur.
+
+export const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const;
+export type Day = (typeof DAYS)[number];
+
+/** La journée finit à 20h00 : pas de séance après. */
+const CLOSE = 20 * 60;
+
+/** 510 -> "08h30" */
+export function fm(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const n = minutes % 60;
+  return `${h < 10 ? "0" : ""}${h}h${n < 10 ? "0" : ""}${n}`;
+}
+
+/** Toutes les cases d'une formule : de `start`, séances de `len` minutes, toutes les `step` minutes. */
+function grid(start: number, len: number, step: number): string[] {
+  const out: string[] = [];
+  for (let m = start; m + len <= CLOSE; m += step) out.push(`${fm(m)} – ${fm(m + len)}`);
+  return out;
+}
+
+export type ScheduleFormat = { name: string; grid: string[]; note?: string };
+
+/** Les formules, comme sur la page du site (le nom est aussi la clé). */
+export const FORMATS: ScheduleFormat[] = [
+  { name: "En ligne", grid: grid(480, 60, 60) },
+  {
+    name: "À domicile",
+    grid: grid(510, 90, 120),
+    note: "Cours à domicile : 30 minutes de déplacement sont prévues avant et après chaque séance.",
+  },
+  { name: "Intensive", grid: grid(495, 120, 120) },
+  { name: "Entreprise", grid: grid(510, 150, 150) },
+  { name: "Group Class", grid: grid(480, 60, 60), note: "Cours collectif à heure fixe. Plusieurs participants par séance." },
+];
+
+export const GROUP = "Group Class";
+/** Places dans un cours en groupe. */
+export const GROUP_CAP = 8;
+/** Réservations actives au plus par numéro de téléphone. */
+export const MAX_ACTIVE = 2;
+
+export function findFormat(name: string): ScheduleFormat | null {
+  return FORMATS.find((f) => f.name === name) ?? null;
+}
+export function isDay(value: unknown): value is Day {
+  return (DAYS as readonly string[]).includes(value as string);
+}
+
+/** Une case : la formule (c), le jour (d), l'heure (t), comme sur la page du site. */
+export type SlotRef = { c: string; d: string; t: string };
+
+/** "08h30 – 10h00" -> [510, 600] */
+export function tm(t: string): [number, number] {
+  const m = t.match(/(\d+)h(\d+)\D+(\d+)h(\d+)/);
+  if (!m) return [0, 0];
+  return [Number(m[1]) * 60 + Number(m[2]), Number(m[3]) * 60 + Number(m[4])];
+}
+
+/** Deux séances se chevauchent-elles ? (30 min de trajet autour d'un cours à domicile ; le groupe ne bloque rien) */
+export function clash(a: SlotRef, b: SlotRef): boolean {
+  if (a.d !== b.d) return false;
+  if (a.c === GROUP || b.c === GROUP) return false;
+  const gap = a.c !== b.c && (a.c === "À domicile" || b.c === "À domicile") ? 30 : 0;
+  const x = tm(a.t);
+  const y = tm(b.t);
+  return x[0] - gap < y[1] && y[0] - gap < x[1];
+}
+
+/** La case est-elle encore libre, vu les réservations déjà prises ? */
+export function isFree(taken: SlotRef[], s: SlotRef): boolean {
+  if (s.c === GROUP) return taken.filter((x) => x.c === s.c && x.d === s.d && x.t === s.t).length < GROUP_CAP;
+  return !taken.some((x) => clash(s, x));
+}
