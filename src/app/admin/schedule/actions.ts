@@ -3,12 +3,12 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { adminCancelBooking, createCoach, setDayOpen, setHourOpen, updateCoach } from "@/lib/schedule";
+import { adminCancelBooking, createCoach, setDayOpen, setHoursOpen, updateCoach } from "@/lib/schedule";
 
-/** Ouvrir ou fermer une heure du coach (pour toutes les formules). */
-export async function setHourOpenAction(coachId: string, day: string, time: string, open: boolean): Promise<void> {
+/** Ouvrir ou fermer des heures du coach, un jour donné (pour toutes les formules). */
+export async function setHoursOpenAction(coachId: string, day: string, times: string[], open: boolean): Promise<void> {
   await requireAdmin();
-  await setHourOpen(String(coachId), String(day), String(time), open === true);
+  await setHoursOpen(String(coachId), String(day), Array.isArray(times) ? times.map(String).slice(0, 12) : [], open === true);
   refresh();
 }
 

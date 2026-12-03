@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { DAYS, HOUR_GRID, hoursOf } from "@/lib/schedule-shared";
+import { DAYS, FORMATS, HOUR_GRID, hoursOf } from "@/lib/schedule-shared";
 import type { AdminBooking } from "@/lib/schedule";
-import { cancelBookingAction, setDayOpenAction, setHourOpenAction } from "./actions";
+import { cancelBookingAction, setDayOpenAction, setHoursOpenAction } from "./actions";
 
-// La semaine d'un coach : une seule grille d'heures pour toutes les formules.
-// Une heure ouverte (vert) est ouverte pour En ligne, À domicile, Intensive, Entreprise et Group Class ;
-// fermée (gris), elle est fermée partout. Une séance est proposée si toutes ses heures sont ouvertes.
-// Une heure réservée est dorée (avec le nom) : un clic montre la réservation (et « Annuler »).
+// La semaine d'un coach. Les heures du coach sont les mêmes pour toutes les formules :
+// une heure ouverte est ouverte pour En ligne, À domicile, Intensive, Entreprise et Group Class ;
+// fermée, elle est fermée partout. Chaque onglet montre les cases de sa formule :
+// une case est ouverte (vert) si toutes ses heures sont ouvertes. Un clic ouvre / ferme ses heures, pour tout.
+// Une case réservée est dorée (avec le nom) ; une réservation d'une autre formule à la même heure la rend « Busy ».
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const key = (d: string, t: string) => `${d}|${t}`;
@@ -18,10 +20,13 @@ type Change = { keys: string[]; open: boolean };
 
 export function ScheduleBoard({
   coachId,
+  format,
   open,
   bookings,
 }: {
   coachId: string;
+  /** L'onglet choisi (le nom d'une formule) */
+  format: string;
   /** Les heures ouvertes, comme "lundi|08h00 – 09h00" */
   open: string[];
   /** Les réservations actives de ce coach */
@@ -39,15 +44,22 @@ export function ScheduleBoard({
   const [, startTransition] = useTransition();
   const [shown, setShown] = useState<{ d: string; t: string } | null>(null);
 
-  const isOpen = (d: string, t: string) => shownOpen.has(key(d, t));
-  // Les réservations qui tombent dans cette heure (toutes formules)
-  const here = (d: string, t: string) => bookings.filter((b) => b.day === d && hoursOf(b.time).includes(t));
+  const f = FORMATS.find((x) => x.name === format) ?? FORMATS[0];
+  const isHourOpen = (d: string, h: string) => shownOpen.has(key(d, h));
+  // Une case est ouverte si toutes ses heures sont ouvertes ; « en partie » si seulement certaines
+  const isOpen = (d: string, t: string) => hoursOf(t).every((h) => isHourOpen(d, h));
+  const partly = (d: string, t: string) => !isOpen(d, t) && hoursOf(t).some((h) => isHourOpen(d, h));
+  const overlaps = (b: AdminBooking, d: string, t: string) => b.day === d && hoursOf(b.time).some((h) => hoursOf(t).includes(h));
+  // Les réservations de cette case, et celles d'une autre formule à la même heure (le coach est pris)
+  const here = (d: string, t: string) => bookings.filter((b) => b.format === f.name && b.day === d && b.time === t);
+  const blocker = (d: string, t: string) => bookings.find((b) => !(b.format === f.name && b.time === t) && overlaps(b, d, t));
 
   function toggle(d: string, t: string) {
     const next = !isOpen(d, t);
+    const hours = hoursOf(t);
     startTransition(async () => {
-      change({ keys: [key(d, t)], open: next });
-      await setHourOpenAction(coachId, d, t, next);
+      change({ keys: hours.map((h) => key(d, h)), open: next });
+      await setHoursOpenAction(coachId, d, hours, next);
     });
   }
 
@@ -60,6 +72,25 @@ export function ScheduleBoard({
 
   return (
     <div>
+      {/* Les formules */}
+      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+        {FORMATS.map((x) => {
+          const on = x.name === f.name;
+          return (
+            <Link
+              key={x.name}
+              href={`/admin/schedule?coach=${encodeURIComponent(coachId)}&format=${encodeURIComponent(x.name)}`}
+              scroll={false}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                on ? "bg-gradient-to-r from-accent to-brand text-white shadow-lg shadow-brand/30" : "bg-white/[0.06] text-white/70 ring-1 ring-white/10 hover:text-white"
+              }`}
+            >
+              {x.name}
+            </Link>
+          );
+        })}
+      </div>
+
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/60">
         <span>
           <b className="text-white">{shownOpen.size}</b> open hours · <b className="text-white">{bookings.length}</b> booked
@@ -67,11 +98,13 @@ export function ScheduleBoard({
         <Legend className="bg-emerald-400/25 ring-emerald-300/40" label="Open (click to close)" />
         <Legend className="bg-white/[0.05] ring-white/10" label="Closed (click to open)" />
         <Legend className="bg-[#e9c46a]/25 ring-[#e9c46a]/50" label="Booked" />
+        <Legend className="bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.08)_0_4px,transparent_4px_8px)] ring-white/10" label="Busy (booked in another format)" />
       </div>
       <p className="mb-4 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[13px] leading-relaxed text-white/70 ring-1 ring-white/10">
-        <b className="text-white">One availability for all formats.</b> An open hour is open for En ligne, À domicile, Intensive, Entreprise and
-        Group Class; a closed hour is closed everywhere. A session is shown on the website when all its hours are open (for example,
-        Entreprise 08h30 – 11h00 needs 08h, 09h and 10h).
+        <b className="text-white">The same hours for all formats.</b> Opening or closing a slot here opens or closes its hours in every
+        tab (En ligne, À domicile, Intensive, Entreprise, Group Class). A slot is open when all its hours are open: for example,
+        Entreprise 08h30 – 11h00 needs 08h, 09h and 10h.
+        {f.note && <span className="mt-1 block text-white/50">{f.note}</span>}
       </p>
 
       {/* La grille : 7 jours */}
@@ -92,9 +125,11 @@ export function ScheduleBoard({
                   </button>
                 </div>
                 <div className="space-y-1.5 p-1.5">
-                  {HOUR_GRID.map((t) => {
+                  {f.grid.map((t) => {
                     const people = here(d, t);
                     const o = isOpen(d, t);
+                    const busy = people.length ? undefined : blocker(d, t);
+                    const part = partly(d, t);
                     const base = "flex w-full flex-col items-center rounded-xl px-1 py-2 text-center ring-1 transition active:scale-95";
                     if (people.length)
                       return (
@@ -116,18 +151,32 @@ export function ScheduleBoard({
                           {!o && <span className="text-[10px] text-amber-200/80">(closed for new)</span>}
                         </button>
                       );
+                    // Une réservation d'une autre formule tombe à cette heure : le coach est déjà pris
+                    if (busy)
+                      return (
+                        <div
+                          key={t}
+                          title={`Booked: ${busy.format} ${busy.time} (${busy.name})`}
+                          className={`${base} cursor-not-allowed bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0_4px,transparent_4px_8px)] ring-white/10 active:scale-100`}
+                        >
+                          <span className="text-[12px] font-bold text-white/45">{t}</span>
+                          <span className="text-[10.5px] text-white/40">Busy · {busy.format}</span>
+                        </div>
+                      );
                     return (
                       <button
                         key={t}
                         type="button"
                         onClick={() => toggle(d, t)}
-                        title={o ? "Open for all formats. Click to close." : "Closed. Click to open for all formats."}
+                        title={o ? "Open. Click to close these hours for all formats." : "Closed. Click to open these hours for all formats."}
                         className={`${base} ${
                           o ? "bg-emerald-400/20 ring-emerald-300/40 hover:bg-emerald-400/30" : "bg-white/[0.03] ring-white/[0.08] hover:bg-white/[0.08]"
                         }`}
                       >
                         <span className={`text-[12px] font-bold ${o ? "text-emerald-100" : "text-white/55"}`}>{t}</span>
-                        <span className={`text-[10.5px] ${o ? "text-emerald-200/80" : "text-white/35"}`}>{o ? "Open" : "Closed"}</span>
+                        <span className={`text-[10.5px] ${o ? "text-emerald-200/80" : part ? "text-emerald-200/50" : "text-white/35"}`}>
+                          {o ? "Open" : part ? "Partly open" : "Closed"}
+                        </span>
                       </button>
                     );
                   })}
@@ -140,7 +189,7 @@ export function ScheduleBoard({
 
       {shown && (
         <CellDialog
-          title={`${cap(shown.d)} ${shown.t}`}
+          title={`${f.name} · ${cap(shown.d)} ${shown.t}`}
           people={here(shown.d, shown.t)}
           isOpen={isOpen(shown.d, shown.t)}
           onToggle={() => toggle(shown.d, shown.t)}

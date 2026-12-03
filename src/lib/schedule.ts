@@ -220,21 +220,15 @@ export async function updateCoach(id: string, data: { name?: string; active?: bo
 }
 
 /**
- * Ouvrir (true) ou fermer (false) une heure du coach. Elle compte pour toutes les formules :
- * ouverte, elle est ouverte partout ; fermée, elle est fermée partout.
+ * Ouvrir (true) ou fermer (false) des heures du coach, un jour donné. Elles comptent pour toutes les formules :
+ * ouvertes, elles sont ouvertes partout ; fermées, elles sont fermées partout.
  * Fermer une heure ne supprime pas une réservation déjà faite : elle bloque seulement les nouvelles.
  */
-export async function setHourOpen(coachId: string, day: string, time: string, open: boolean): Promise<void> {
-  if (!isDay(day) || !HOUR_GRID.includes(time)) return;
-  if (!open) {
-    await prisma.scheduleSlot.deleteMany({ where: { coachId, format: HOURS, day, time } });
-    return;
-  }
-  await prisma.scheduleSlot.upsert({
-    where: { coachId_format_day_time: { coachId, format: HOURS, day, time } },
-    create: { coachId, format: HOURS, day, time },
-    update: {},
-  });
+export async function setHoursOpen(coachId: string, day: string, times: string[], open: boolean): Promise<void> {
+  const hours = times.filter((t) => HOUR_GRID.includes(t));
+  if (!isDay(day) || !hours.length) return;
+  await prisma.scheduleSlot.deleteMany({ where: { coachId, format: HOURS, day, time: { in: hours } } });
+  if (open) await prisma.scheduleSlot.createMany({ data: hours.map((time) => ({ coachId, format: HOURS, day, time })) });
 }
 
 /** Ouvrir ou fermer toute une journée (open = true / false), d'un coup. */

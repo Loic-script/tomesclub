@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { markAdminTabRead } from "@/lib/admin-notifications";
 import { DEFAULT_COACH, listBookings, listCoaches, listInvoices, openHoursOf } from "@/lib/schedule";
+import { FORMATS } from "@/lib/schedule-shared";
 import { CalendarIcon, CheckIcon, ClockIcon, WalletIcon } from "../admin-icons";
 import { AdminHeader, delay, Panel, StatTile } from "../admin-ui";
 import { BookingList, InvoiceList } from "./booking-lists";
@@ -29,6 +30,7 @@ async function AdminSchedule({ searchParams }: { searchParams: PageProps<"/admin
   const coaches = await listCoaches();
   const wanted = typeof params.coach === "string" ? params.coach : DEFAULT_COACH;
   const coach = coaches.find((c) => c.id === wanted) ?? coaches[0];
+  const format = typeof params.format === "string" && FORMATS.some((f) => f.name === params.format) ? params.format : FORMATS[0].name;
 
   if (!coach) {
     return (
@@ -64,7 +66,7 @@ async function AdminSchedule({ searchParams }: { searchParams: PageProps<"/admin
       </Panel>
 
       <Panel title={`Weekly schedule · ${coach.name}`} icon={<ClockIcon className="size-5" />} style={delay(280)} className="mb-6">
-        <ScheduleBoard key={coach.id} coachId={coach.id} open={open} bookings={active} />
+        <ScheduleBoard key={coach.id} coachId={coach.id} format={format} open={open} bookings={active} />
       </Panel>
 
       <Panel title={`Bookings · ${coach.name}`} icon={<CheckIcon className="size-5" />} style={delay(320)} className="mb-6">
