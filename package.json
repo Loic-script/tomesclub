@@ -25,6 +25,8 @@
     "livekit-client": "^2.23.0",
     "livekit-server-sdk": "^2.19.2",
     "next": "16.4.5",
+    "nodemailer": "^10.6.3",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.296",
     "pg": "^8.23.1",
     "prisma": "7.10.1",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

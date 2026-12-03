@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { bookSlots, cancelBooking, moveBooking, myBookings, publicSchedule, saveInvoice } from "@/lib/schedule";
+import { sitePreflight, siteReply } from "@/lib/site-cors";
 
 // /api/schedule : la page « Réserver » du site misterrindra.mg parle ici (à la place du script Google).
 //   GET  ?action=slots&coach=rindra           → { ok, coach, open, taken, cap }
@@ -7,41 +8,10 @@ import { bookSlots, cancelBooking, moveBooking, myBookings, publicSchedule, save
 //   POST { action: "book" | "move" | "cancel" | "invoice", … }   (envoyé en texte, comme avant)
 // Seul le site (et les tests en local) peut appeler : les autres sites sont refusés par le navigateur.
 
-const SITE_ORIGINS = [
-  "https://misterrindra.mg",
-  "https://www.misterrindra.mg",
-  ...(process.env.SITE_ORIGINS ?? "")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean),
-];
-
-function corsHeaders(request: Request): Record<string, string> {
-  const origin = request.headers.get("origin");
-  // En local, la page du site peut aussi être ouverte directement depuis le disque (file://, origine "null")
-  const localFile = origin === "null" && process.env.NODE_ENV !== "production";
-  const allowed = origin && (SITE_ORIGINS.includes(origin) || localFile || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
-  return {
-    Vary: "Origin",
-    "Cache-Control": "no-store",
-    ...(allowed ? { "Access-Control-Allow-Origin": origin } : {}),
-  };
-}
-
-function reply(request: Request, body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: corsHeaders(request) });
-}
+const reply = siteReply;
 
 export async function OPTIONS(request: Request) {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      ...corsHeaders(request),
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Access-Control-Max-Age": "86400",
-    },
-  });
+  return sitePreflight(request);
 }
 
 export async function GET(request: Request) {
