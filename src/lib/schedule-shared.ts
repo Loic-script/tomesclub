@@ -39,14 +39,14 @@ export const FORMATS: ScheduleFormat[] = [
   { name: "Entreprise", grid: grid(480, 150, 150) },
   { name: "Group Class", grid: grid(480, 60, 60), note: "Cours collectif en ligne. Plusieurs participants par séance." },
   {
-    name: "Groupe, famille, amis",
+    name: "Pack famille ou amis",
     grid: grid(480, 60, 90),
     note: "Cours à domicile pour votre groupe (4 personnes maximum) : 30 minutes de déplacement entre deux séances.",
   },
 ];
 
 /** Les formules à domicile : 30 minutes de trajet sont prévues autour de la séance. */
-const AT_HOME = new Set(["À domicile", "Groupe, famille, amis"]);
+const AT_HOME = new Set(["À domicile", "Pack famille ou amis"]);
 
 export const GROUP = "Group Class";
 /** Places dans un cours en groupe. */
