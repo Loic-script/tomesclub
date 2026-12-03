@@ -87,8 +87,8 @@ export function CoachBar({ coaches, current }: { coaches: Coach[]; current: Coac
         >
           {current.active ? "Hide from the website" : "Show on the website"}
         </button>
-        <span className="min-w-0 flex-1" />
-        <code className="max-w-full truncate rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px] text-white/70">{link}</code>
+        <span className="hidden min-w-0 flex-1 sm:block" />
+        <code className="min-w-0 max-w-full flex-1 truncate rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px] text-white/70 sm:flex-none">{link}</code>
         <button
           type="button"
           onClick={async () => {

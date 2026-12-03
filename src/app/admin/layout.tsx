@@ -30,7 +30,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* ----- Barre latérale (grand écran) ----- */}
       <aside className="neu card-accent card-accent-soft fixed inset-y-4 left-0 z-30 hidden w-64 flex-col rounded-r-[2rem] !border-l-0 p-4 lg:flex">
-        <Link href="/admin" className="mb-8 flex items-center gap-3 px-3 pt-3">
+        <Link href="/admin" className="mb-4 flex shrink-0 items-center gap-3 px-3 pt-2">
           <span>
             <span className="block font-display text-lg font-extrabold leading-tight text-white">
               Tomes Club
@@ -41,16 +41,18 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </span>
         </Link>
 
-        <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">Manage</p>
-        <Suspense fallback={<div className="h-56" />}>
-          <SideLinksWithCount />
-        </Suspense>
+        {/* Les menus, par groupes. Écran bas : la liste défile ici, sans dépasser de la barre. */}
+        <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent]">
+          <Suspense fallback={<div className="h-56" />}>
+            <SideLinksWithCount />
+          </Suspense>
+        </div>
 
-        <div className="mt-auto space-y-3">
+        <div className="shrink-0 border-t border-white/10 pt-2">
           <form action={adminSignOut}>
             <button
               type="submit"
-              className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-accent"
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-accent"
             >
               <span className="flex size-8 items-center justify-center rounded-xl bg-white/[0.06]">
                 <LogoutIcon className="size-[18px]" />

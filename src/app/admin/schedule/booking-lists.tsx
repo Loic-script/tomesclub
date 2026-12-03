@@ -54,13 +54,13 @@ export function BookingList({ bookings, invoices }: { bookings: AdminBooking[]; 
                   {b.code}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-white [overflow-wrap:anywhere]">
                     {b.name} <span className="font-normal text-white/50">· {b.coachName}</span>
                   </p>
                   <p className="text-sm text-white/70">
                     {b.format} · {cap(b.day)} {b.time} · {b.sessions} session{b.sessions > 1 ? "s" : ""}
                   </p>
-                  <p className="mt-0.5 text-xs text-white/50">
+                  <p className="mt-0.5 text-xs text-white/50 [overflow-wrap:anywhere]">
                     <a href={`https://wa.me/${b.phone}`} target="_blank" rel="noopener" className="font-mono text-accent hover:underline">
                       +{b.phone}
                     </a>
@@ -118,7 +118,7 @@ export function InvoiceList({ invoices }: { invoices: AdminInvoice[] }) {
               <span className="rounded-lg bg-white/[0.08] px-2 py-1 font-mono text-xs font-bold text-white">{i.no}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-white">{i.name}</span>
-                <span className="block text-xs text-white/55">
+                <span className="block text-xs text-white/55 [overflow-wrap:anywhere]">
                   {i.format} · {when(i.createdAt)} · +{i.phone}
                   {i.bookings.length > 0 && <> · booked {i.bookings.join(", ")}</>}
                 </span>
