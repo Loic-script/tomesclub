@@ -6,11 +6,13 @@ import {
   DAYS,
   FORMATS,
   GROUP_CAP,
-  coachClash,
+  HOUR_GRID,
+  HOURS,
   MAX_ACTIVE,
   findFormat,
   isDay,
   isFree,
+  slotIsOpen,
   type SlotRef,
 } from "@/lib/schedule-shared";
 
@@ -41,19 +43,30 @@ async function takenOf(coachId: string): Promise<SlotRef[]> {
   return rows.map((r) => ({ c: r.format, d: r.day, t: r.time }));
 }
 
+type Db = Pick<typeof prisma, "scheduleSlot">;
+
+/** Les heures ouvertes d'un coach, comme "lundi|08h00 – 09h00". */
+async function openHoursSet(coachId: string, db: Db = prisma): Promise<Set<string>> {
+  const rows = await db.scheduleSlot.findMany({ where: { coachId, format: HOURS }, select: { day: true, time: true } });
+  return new Set(rows.map((r) => `${r.day}|${r.time}`));
+}
+
 /* ---------- Ce que la page du site demande ---------- */
 
 /** Les créneaux : ceux qui sont ouverts, et ceux déjà pris. */
 export async function publicSchedule(coachId: unknown) {
   const coach = await coachOrDefault(coachId);
   if (!coach) return { ok: false as const, error: "Coach introuvable." };
-  const [slots, taken] = await Promise.all([
-    prisma.scheduleSlot.findMany({ where: { coachId: coach.id }, select: { format: true, day: true, time: true } }),
-    takenOf(coach.id),
-  ]);
+  const [hours, taken] = await Promise.all([openHoursSet(coach.id), takenOf(coach.id)]);
+  // Chaque formule : ses cases dont toutes les heures sont ouvertes
   const open: Record<string, Record<string, string[]>> = {};
-  for (const f of FORMATS) open[f.name] = {};
-  for (const s of slots) (open[s.format] ??= {})[s.day] = [...((open[s.format] ?? {})[s.day] ?? []), s.time];
+  for (const f of FORMATS) {
+    open[f.name] = {};
+    for (const d of DAYS) {
+      const times = f.grid.filter((t) => slotIsOpen(hours, d, t));
+      if (times.length) open[f.name][d] = times;
+    }
+  }
   return { ok: true as const, coach, open, taken, cap: GROUP_CAP };
 }
 
@@ -100,11 +113,11 @@ export async function bookSlots(input: {
     const taken = (await tx.slotBooking.findMany({ where: { coachId: coach.id, status: "active" }, select: { format: true, day: true, time: true } })).map(
       (r) => ({ c: r.format, d: r.day, t: r.time }),
     );
+    const hours = await openHoursSet(coach.id, tx);
     const made = [];
     for (let i = 0; i < wanted.length; i++) {
       const s = wanted[i]!;
-      const open = await tx.scheduleSlot.findUnique({ where: { coachId_format_day_time: { coachId: coach.id, format: s.c, day: s.d, time: s.t } } });
-      if (!open || !isFree(taken, s)) return { error: `Le créneau ${s.c} du ${s.d} (${s.t}) n'est plus disponible.` };
+      if (!slotIsOpen(hours, s.d, s.t) || !isFree(taken, s)) return { error: `Le créneau ${s.c} du ${s.d} (${s.t}) n'est plus disponible.` };
       let code = newCode();
       while (await tx.slotBooking.findUnique({ where: { code }, select: { id: true } })) code = newCode();
       const n = Math.max(1, Math.min(60, Math.round(Number(counts[i]) || 1)));
@@ -135,12 +148,9 @@ export async function moveBooking(input: { code?: unknown; phone?: unknown; slot
   if (!s) return { ok: false as const, error: "Créneau inconnu." };
   const booking = await prisma.slotBooking.findFirst({ where: { code, phone, status: "active" } });
   if (!booking) return { ok: false as const, error: "Réservation introuvable." };
-  const [open, taken] = await Promise.all([
-    prisma.scheduleSlot.findUnique({ where: { coachId_format_day_time: { coachId: booking.coachId, format: s.c, day: s.d, time: s.t } } }),
-    takenOf(booking.coachId),
-  ]);
+  const [hours, taken] = await Promise.all([openHoursSet(booking.coachId), takenOf(booking.coachId)]);
   const others = taken.filter((x) => !(x.c === booking.format && x.d === booking.day && x.t === booking.time));
-  if (!open || !isFree(others, s)) return { ok: false as const, error: "Ce créneau n'est plus disponible." };
+  if (!slotIsOpen(hours, s.d, s.t) || !isFree(others, s)) return { ok: false as const, error: "Ce créneau n'est plus disponible." };
   const n = Math.max(1, Math.min(60, Math.round(Number(input.count) || booking.sessions)));
   await prisma.slotBooking.update({
     where: { id: booking.id },
@@ -210,31 +220,28 @@ export async function updateCoach(id: string, data: { name?: string; active?: bo
 }
 
 /**
- * Ouvrir (true) ou fermer (false) une case pour un coach.
- * Le coach ne peut pas être à deux endroits à la fois : ouvrir une case ferme toute seule les cases
- * des autres formules qui tombent en même temps, et c'est refusé si une réservation est déjà à cette heure.
- * Rend un message pour l'admin (ce qui a été fermé, ou pourquoi c'est refusé), ou null.
+ * Ouvrir (true) ou fermer (false) une heure du coach. Elle compte pour toutes les formules :
+ * ouverte, elle est ouverte partout ; fermée, elle est fermée partout.
+ * Fermer une heure ne supprime pas une réservation déjà faite : elle bloque seulement les nouvelles.
  */
-export async function setSlotOpen(coachId: string, format: string, day: string, time: string, open: boolean): Promise<string | null> {
-  const s = slotOf({ c: format, d: day, t: time });
-  if (!s) return "Unknown slot.";
+export async function setHourOpen(coachId: string, day: string, time: string, open: boolean): Promise<void> {
+  if (!isDay(day) || !HOUR_GRID.includes(time)) return;
   if (!open) {
-    await prisma.scheduleSlot.deleteMany({ where: { coachId, format: s.c, day: s.d, time: s.t } });
-    return null;
+    await prisma.scheduleSlot.deleteMany({ where: { coachId, format: HOURS, day, time } });
+    return;
   }
-  const [booked, opened] = await Promise.all([takenOf(coachId), openSlotsOf(coachId)]);
-  const blocking = booked.find((b) => coachClash(s, b));
-  if (blocking) return `Busy: ${blocking.c} on ${blocking.d} ${blocking.t} is already booked. Cancel that booking first.`;
-  const others = opened.filter((o) => coachClash(s, o));
-  await prisma.$transaction([
-    ...others.map((o) => prisma.scheduleSlot.deleteMany({ where: { coachId, format: o.c, day: o.d, time: o.t } })),
-    prisma.scheduleSlot.upsert({
-      where: { coachId_format_day_time: { coachId, format: s.c, day: s.d, time: s.t } },
-      create: { coachId, format: s.c, day: s.d, time: s.t },
-      update: {},
-    }),
-  ]);
-  return others.length ? `Closed automatically (same time): ${others.map((o) => `${o.c} ${o.t}`).join(", ")}.` : null;
+  await prisma.scheduleSlot.upsert({
+    where: { coachId_format_day_time: { coachId, format: HOURS, day, time } },
+    create: { coachId, format: HOURS, day, time },
+    update: {},
+  });
+}
+
+/** Ouvrir ou fermer toute une journée (open = true / false), d'un coup. */
+export async function setDayOpen(coachId: string, day: string, open: boolean): Promise<void> {
+  if (!isDay(day)) return;
+  await prisma.scheduleSlot.deleteMany({ where: { coachId, format: HOURS, day } });
+  if (open) await prisma.scheduleSlot.createMany({ data: HOUR_GRID.map((time) => ({ coachId, format: HOURS, day, time })) });
 }
 
 export type AdminBooking = {
@@ -319,8 +326,7 @@ export async function listInvoices(): Promise<AdminInvoice[]> {
   }));
 }
 
-/** Les cases ouvertes d'un coach (pour la grille de l'admin). */
-export async function openSlotsOf(coachId: string): Promise<SlotRef[]> {
-  const rows = await prisma.scheduleSlot.findMany({ where: { coachId }, select: { format: true, day: true, time: true } });
-  return rows.map((r) => ({ c: r.format, d: r.day, t: r.time }));
+/** Les heures ouvertes d'un coach (pour la grille de l'admin), comme "lundi|08h00 – 09h00". */
+export async function openHoursOf(coachId: string): Promise<string[]> {
+  return [...(await openHoursSet(coachId))];
 }

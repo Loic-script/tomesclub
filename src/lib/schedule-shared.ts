@@ -84,6 +84,29 @@ export function coachClash(a: SlotRef, b: SlotRef): boolean {
   return x[0] - gap < y[1] && y[0] - gap < x[1];
 }
 
+/**
+ * La disponibilité du coach : une seule grille d'heures pour toutes les formules.
+ * Une heure ouverte est ouverte partout (En ligne, À domicile, Intensive, Entreprise, Group Class) ;
+ * une heure fermée est fermée partout. En base, ces heures ont la formule HOURS.
+ */
+export const HOURS = "hours";
+export const HOUR_GRID = grid(480, 60, 60);
+
+/** Les heures que touche une séance : "08h30 – 10h00" -> ["08h00 – 09h00", "09h00 – 10h00"] */
+export function hoursOf(t: string): string[] {
+  const [a, b] = tm(t);
+  return HOUR_GRID.filter((h) => {
+    const [x, y] = tm(h);
+    return x < b && a < y;
+  });
+}
+
+/** La case d'une formule est ouverte si toutes les heures qu'elle touche sont ouvertes ce jour-là. */
+export function slotIsOpen(openHours: ReadonlySet<string>, d: string, t: string): boolean {
+  const hours = hoursOf(t);
+  return hours.length > 0 && hours.every((h) => openHours.has(`${d}|${h}`));
+}
+
 /** La case est-elle encore libre, vu les réservations déjà prises ? */
 export function isFree(taken: SlotRef[], s: SlotRef): boolean {
   if (s.c === GROUP) return taken.filter((x) => x.c === s.c && x.d === s.d && x.t === s.t).length < GROUP_CAP;

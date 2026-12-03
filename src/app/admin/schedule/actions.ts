@@ -3,14 +3,20 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { adminCancelBooking, createCoach, setSlotOpen, updateCoach } from "@/lib/schedule";
+import { adminCancelBooking, createCoach, setDayOpen, setHourOpen, updateCoach } from "@/lib/schedule";
 
-/** Ouvrir ou fermer une case de l'emploi du temps d'un coach. Rend un message pour l'admin (ou null). */
-export async function setSlotOpenAction(coachId: string, format: string, day: string, time: string, open: boolean): Promise<string | null> {
+/** Ouvrir ou fermer une heure du coach (pour toutes les formules). */
+export async function setHourOpenAction(coachId: string, day: string, time: string, open: boolean): Promise<void> {
   await requireAdmin();
-  const message = await setSlotOpen(String(coachId), String(format), String(day), String(time), open === true);
+  await setHourOpen(String(coachId), String(day), String(time), open === true);
   refresh();
-  return message;
+}
+
+/** Ouvrir ou fermer toute une journée du coach. */
+export async function setDayOpenAction(coachId: string, day: string, open: boolean): Promise<void> {
+  await requireAdmin();
+  await setDayOpen(String(coachId), String(day), open === true);
+  refresh();
 }
 
 /** Annuler une réservation : la case redevient libre. */
