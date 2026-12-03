@@ -127,10 +127,14 @@ async function ProfileHome({ searchParams }: { searchParams: PageProps<"/profile
               <h2 className="break-words font-display text-xl font-bold leading-tight text-navy sm:text-2xl">
                 {profile.firstName} {profile.lastName}
               </h2>
-              {/* Mon statut et mon niveau, dans des hexagones dorés */}
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+              {/* Mon statut dans un hexagone doré ; à côté, mon niveau */}
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
                 <StatusHex title="Status">{userTypeLabel(profile.role)}</StatusHex>
-                {badge?.level && <StatusHex title="English level">{badge.level}</StatusHex>}
+                {badge?.level && (
+                  <span title="English level" className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-white shadow-sm">
+                    {badge.level}
+                  </span>
+                )}
               </div>
               {profile.roleRequest && (
                 <p className="mt-1.5 text-[11px] font-medium text-amber-600">

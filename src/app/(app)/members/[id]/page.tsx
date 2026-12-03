@@ -108,11 +108,15 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
             </p>
           )}
 
-          {/* Son statut et, à côté, son niveau : dans des hexagones dorés */}
+          {/* Son statut dans un hexagone doré ; à côté, son niveau */}
           {badge && (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
               <StatusHex title="Status">{userTypeLabel(badge.role)}</StatusHex>
-              {badge.level && <StatusHex title="English level">{badge.level}</StatusHex>}
+              {badge.level && (
+                <span title="English level" className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-white shadow-sm">
+                  {badge.level}
+                </span>
+              )}
             </div>
           )}
 
