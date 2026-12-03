@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PlacementTest } from "@/components/placement-test";
+import { COURSE_OPEN } from "@/lib/course-access";
 import { latestPlacement, publicSections } from "@/lib/placement";
 import { requireMember } from "@/lib/session";
 import { submitPlacementAction } from "./actions";
@@ -19,6 +21,8 @@ export default function LevelTestPage() {
 
 async function LevelTest() {
   const user = await requireMember();
+  // Le cours (et son test) n'est pas encore ouvert aux membres (voir COURSE_OPEN)
+  if (!COURSE_OPEN) redirect("/home");
   const previous = await latestPlacement(user.id);
   return (
     <PlacementTest

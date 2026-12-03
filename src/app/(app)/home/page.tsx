@@ -25,6 +25,7 @@ import { listOpenRooms } from "@/lib/rooms";
 import { requireMember } from "@/lib/session";
 import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, type Level } from "@/lib/placement-shared";
+import { COURSE_OPEN } from "@/lib/course-access";
 import Image from "next/image";
 
 export const metadata: Metadata = { title: "Home" };
@@ -235,7 +236,7 @@ async function HomeDashboard() {
         {/* Les tuiles de couleur, en mosaïque (deux hautes, quatre normales) avec le chiffre du moment */}
         <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5 [grid-auto-flow:dense]">
           {/* Le cours d'anglais : une tuile unique, avec le drapeau en couverture */}
-          <CourseTile level={placement?.level ?? null} />
+          <CourseTile level={placement?.level ?? null} locked={!COURSE_OPEN} />
           <Tile
             href="/calls"
             title="Calls"
@@ -374,14 +375,40 @@ function Tile({
 /**
  * La tuile « Take an English course » : pas comme les autres. Le drapeau en couverture (qui bouge
  * doucement comme au vent), un cadre doré, mon niveau dans un hexagone, et un bouton Start / Continue.
+ * Verrouillée (cours pas encore ouvert, voir COURSE_OPEN) : un cadenas, « Coming soon », et elle ne s'ouvre pas.
  */
-function CourseTile({ level }: { level: Level | null }) {
+function CourseTile({ level, locked }: { level: Level | null; locked: boolean }) {
+  const base =
+    "anim-rise group relative isolate col-span-2 row-span-2 flex flex-col overflow-hidden rounded-[1.75rem] text-white shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)] ring-2 ring-[#e9c46a]/70";
+  const content = <CourseTileContent level={level} locked={locked} />;
+
+  if (locked) {
+    return (
+      <div
+        style={delay(120)}
+        aria-disabled="true"
+        aria-label="English course, coming soon"
+        title="Coming soon"
+        className={`${base} cursor-not-allowed select-none`}
+      >
+        {content}
+      </div>
+    );
+  }
   return (
     <Link
       href="/course"
       style={delay(120)}
-      className="anim-rise group relative isolate col-span-2 row-span-2 flex flex-col overflow-hidden rounded-[1.75rem] text-white shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)] ring-2 ring-[#e9c46a]/70 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_0_0_2px_#e9c46a,0_34px_60px_-20px_rgba(0,0,0,0.95)] active:scale-[0.98]"
+      className={`${base} transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_0_0_2px_#e9c46a,0_34px_60px_-20px_rgba(0,0,0,0.95)] active:scale-[0.98]`}
     >
+      {content}
+    </Link>
+  );
+}
+
+function CourseTileContent({ level, locked }: { level: Level | null; locked: boolean }) {
+  return (
+    <>
       {/* La couverture : le drapeau, qui ondule doucement */}
       <Image
         src="/course-cover.webp"
@@ -406,9 +433,13 @@ function CourseTile({ level }: { level: Level | null }) {
           <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 size-full drop-shadow-[0_0_12px_rgba(233,196,106,0.6)]">
             <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" fill="#1a0f2e" fillOpacity="0.85" stroke="#e9c46a" strokeWidth="4" />
           </svg>
-          <span className={`relative font-display font-extrabold text-[#f3d98b] ${level ? "text-xl" : "text-[11px] uppercase tracking-wider"}`}>
-            {level ?? "Test"}
-          </span>
+          {locked ? (
+            <LockIcon className="relative size-6 text-[#f3d98b]" />
+          ) : (
+            <span className={`relative font-display font-extrabold text-[#f3d98b] ${level ? "text-xl" : "text-[11px] uppercase tracking-wider"}`}>
+              {level ?? "Test"}
+            </span>
+          )}
         </span>
       </span>
 
@@ -417,17 +448,31 @@ function CourseTile({ level }: { level: Level | null }) {
           Take an <span className="text-[#f3d98b]">English course</span>
         </span>
         <span className="mt-1.5 block text-[13px] font-medium text-white/80">
-          {level ? `${LEVEL_NAMES[level]} · lessons, videos & courses` : "Take the level test first, then start your lessons."}
+          {locked
+            ? "Lessons, videos & level test are on their way."
+            : level
+              ? `${LEVEL_NAMES[level]} · lessons, videos & courses`
+              : "Take the level test first, then start your lessons."}
         </span>
-        <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-4 py-2 font-display text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#2a0a1c] shadow-[0_10px_22px_-10px_rgba(233,196,106,0.9)]">
-          <CapIcon className="size-4" />
-          {level ? "Continue" : "Start the test"}
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="size-4 transition-transform duration-300 group-hover:translate-x-1">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
-        </span>
+        {locked ? (
+          <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 font-display text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#f3d98b] ring-1 ring-[#e9c46a]/60">
+            <LockIcon className="size-4" />
+            Coming soon
+          </span>
+        ) : (
+          <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-4 py-2 font-display text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#2a0a1c] shadow-[0_10px_22px_-10px_rgba(233,196,106,0.9)]">
+            <CapIcon className="size-4" />
+            {level ? "Continue" : "Start the test"}
+            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="size-4 transition-transform duration-300 group-hover:translate-x-1">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </span>
+        )}
       </span>
-    </Link>
+
+      {/* Verrouillée : un voile sombre par-dessus tout */}
+      {locked && <span aria-hidden className="pointer-events-none absolute inset-0 bg-black/25" />}
+    </>
   );
 }
 
@@ -477,6 +522,15 @@ function CapIcon({ className }: { className?: string }) {
       <path d="m2 9 10-5 10 5-10 5z" />
       <path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
       <path d="M22 9v6" />
+    </svg>
+  );
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="4" y="10" width="16" height="11" rx="2.5" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
     </svg>
   );
 }

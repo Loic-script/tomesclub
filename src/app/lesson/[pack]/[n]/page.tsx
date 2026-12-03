@@ -7,6 +7,7 @@ import { loadLessonHtml } from "@/lib/lessons";
 import { findPack, isFreeModule } from "@/lib/lessons-shared";
 import { latestPlacement } from "@/lib/placement";
 import { requireMember } from "@/lib/session";
+import { COURSE_OPEN } from "@/lib/course-access";
 
 export const metadata: Metadata = { title: "Lesson" };
 
@@ -27,6 +28,8 @@ export default function LessonPage({ params }: PageProps<"/lesson/[pack]/[n]">) 
 
 async function Lesson({ packId, n }: { packId: string; n: number }) {
   const user = await requireMember();
+  // Le cours n'est pas encore ouvert aux membres (voir COURSE_OPEN)
+  if (!COURSE_OPEN) redirect("/home");
   // Le test de niveau d'abord
   if (!(await latestPlacement(user.id))) redirect("/level-test");
 

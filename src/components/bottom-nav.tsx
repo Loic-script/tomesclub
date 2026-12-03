@@ -7,6 +7,7 @@ import { SideRail, type RailItem } from "@/components/side-rail";
 import { GuideDialog } from "@/components/guide-dialog";
 import { GuideQuestionIcon } from "@/components/guide-icons";
 import { authClient } from "@/lib/auth-client";
+import { COURSE_OPEN } from "@/lib/course-access";
 import type { GuideStepData } from "@/lib/guide-defaults";
 
 // La navigation : barre du bas (tablette, ordinateur) ; rail sur le côté droit (téléphone).
@@ -149,7 +150,8 @@ const GROUP_TAB = { href: "/group", label: "Messages", icon: GroupNavIcon } as c
 const COURSE_TAB = { href: "/course", label: "Course", icon: CourseIcon } as const;
 
 /** Tous les menus, dans l'ordre (Course après Home ; Members et Group après Events). */
-const ALL_TABS = [TABS[0], COURSE_TAB, ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
+// Le menu « Course » reste caché tant que le cours n'est pas ouvert (voir COURSE_OPEN)
+const ALL_TABS = [TABS[0], ...(COURSE_OPEN ? [COURSE_TAB] : []), ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
 
 function CourseIcon() {
   return (
