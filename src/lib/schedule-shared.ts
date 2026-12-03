@@ -24,18 +24,29 @@ function grid(start: number, len: number, step: number): string[] {
 
 export type ScheduleFormat = { name: string; grid: string[]; note?: string };
 
-/** Les formules, comme sur la page du site (le nom est aussi la clé). */
+/**
+ * Les formules, comme sur la page du site (le nom est aussi la clé). Toutes commencent à 08h00.
+ * À domicile : 30 minutes de déplacement entre deux séances (08h00 – 09h30, puis 10h00 – 11h30…).
+ */
 export const FORMATS: ScheduleFormat[] = [
   { name: "En ligne", grid: grid(480, 60, 60) },
   {
     name: "À domicile",
-    grid: grid(510, 90, 120),
+    grid: grid(480, 90, 120),
     note: "Cours à domicile : 30 minutes de déplacement sont prévues avant et après chaque séance.",
   },
-  { name: "Intensive", grid: grid(495, 120, 120) },
-  { name: "Entreprise", grid: grid(510, 150, 150) },
-  { name: "Group Class", grid: grid(480, 60, 60), note: "Cours collectif à heure fixe. Plusieurs participants par séance." },
+  { name: "Intensive", grid: grid(480, 120, 120) },
+  { name: "Entreprise", grid: grid(480, 150, 150) },
+  { name: "Group Class", grid: grid(480, 60, 60), note: "Cours collectif en ligne. Plusieurs participants par séance." },
+  {
+    name: "Groupe, famille, amis",
+    grid: grid(480, 60, 90),
+    note: "Cours à domicile pour votre groupe (4 personnes maximum) : 30 minutes de déplacement entre deux séances.",
+  },
 ];
+
+/** Les formules à domicile : 30 minutes de trajet sont prévues autour de la séance. */
+const AT_HOME = new Set(["À domicile", "Groupe, famille, amis"]);
 
 export const GROUP = "Group Class";
 /** Places dans un cours en groupe. */
@@ -64,7 +75,7 @@ export function tm(t: string): [number, number] {
 export function clash(a: SlotRef, b: SlotRef): boolean {
   if (a.d !== b.d) return false;
   if (a.c === GROUP || b.c === GROUP) return false;
-  const gap = a.c !== b.c && (a.c === "À domicile" || b.c === "À domicile") ? 30 : 0;
+  const gap = a.c !== b.c && (AT_HOME.has(a.c) || AT_HOME.has(b.c)) ? 30 : 0;
   const x = tm(a.t);
   const y = tm(b.t);
   return x[0] - gap < y[1] && y[0] - gap < x[1];
@@ -78,7 +89,7 @@ export function clash(a: SlotRef, b: SlotRef): boolean {
 export function coachClash(a: SlotRef, b: SlotRef): boolean {
   if (a.d !== b.d) return false;
   if (a.c === b.c && a.t === b.t) return false;
-  const gap = a.c !== b.c && (a.c === "À domicile" || b.c === "À domicile") ? 30 : 0;
+  const gap = a.c !== b.c && (AT_HOME.has(a.c) || AT_HOME.has(b.c)) ? 30 : 0;
   const x = tm(a.t);
   const y = tm(b.t);
   return x[0] - gap < y[1] && y[0] - gap < x[1];
