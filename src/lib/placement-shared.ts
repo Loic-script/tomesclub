@@ -23,13 +23,6 @@ export const GENERAL_PATH: { level: Level; title: string }[] = [
   { level: "C2", title: "Module 1 · Precision & Nuance" },
 ];
 
-/** Les modules de Business English. */
-export const BUSINESS_PATH: { code: string; level: Level; title: string }[] = [
-  { code: "BE-1", level: "B1", title: "Business English 1" },
-  { code: "BE-2", level: "B2", title: "Business English 2" },
-  { code: "BE-3", level: "C1", title: "Business English 3" },
-];
-
 /** Le type de partie : choix multiples, lecture, écoute, écrit, oral. */
 export type SectionKind = "mc" | "read" | "listen" | "write" | "speak";
 
