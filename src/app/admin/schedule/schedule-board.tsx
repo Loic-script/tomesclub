@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { DAYS, FORMATS, HOUR_GRID, hoursOf } from "@/lib/schedule-shared";
+import { DAYS, FORMATS, GROUP, GROUP_TIME, groupBlocks, HOUR_GRID, hoursOf, isGroupSlot } from "@/lib/schedule-shared";
 import type { AdminBooking } from "@/lib/schedule";
 import { cancelBookingAction, setDayOpenAction, setHoursOpenAction } from "./actions";
 
@@ -12,6 +12,7 @@ import { cancelBookingAction, setDayOpenAction, setHoursOpenAction } from "./act
 // fermée, elle est fermée partout. Chaque onglet montre les cases de sa formule :
 // une case est ouverte (vert) si toutes ses heures sont ouvertes. Un clic ouvre / ferme ses heures, pour tout.
 // Une case réservée est dorée (avec le nom) ; une réservation d'une autre formule à la même heure la rend « Busy ».
+// Group Class est à heure fixe (mercredi, jeudi, samedi 19h00 – 20h00), toujours ouvert ; les autres formules sont « Busy » à cette heure-là.
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const key = (d: string, t: string) => `${d}|${t}`;
@@ -45,6 +46,7 @@ export function ScheduleBoard({
   const [shown, setShown] = useState<{ d: string; t: string } | null>(null);
 
   const f = FORMATS.find((x) => x.name === format) ?? FORMATS[0];
+  const isGroup = f.name === GROUP;
   const isHourOpen = (d: string, h: string) => shownOpen.has(key(d, h));
   // Une case est ouverte si toutes ses heures sont ouvertes ; « en partie » si seulement certaines
   const isOpen = (d: string, t: string) => hoursOf(t).every((h) => isHourOpen(d, h));
@@ -104,6 +106,10 @@ export function ScheduleBoard({
         <b className="text-white">The same hours for all formats.</b> Opening or closing a slot here opens or closes its hours in every
         tab (En ligne, À domicile, Intensive, Entreprise, Group Class). A slot is open when all its hours are open: for example,
         Entreprise 08h30 – 11h00 needs 08h, 09h and 10h.
+        <span className="mt-1 block">
+          <b className="text-white">Group Class is fixed:</b> Wednesday, Thursday and Saturday, {GROUP_TIME}, always open. At that time the
+          other formats are busy.
+        </span>
         {f.note && <span className="mt-1 block text-white/50">{f.note}</span>}
       </p>
 
@@ -118,6 +124,7 @@ export function ScheduleBoard({
                   <p className="text-sm font-bold text-white">{cap(d)}</p>
                   <button
                     type="button"
+                    hidden={isGroup}
                     onClick={() => toggleDay(d, !allOpen)}
                     className="mt-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold text-white/55 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white"
                   >
@@ -150,6 +157,31 @@ export function ScheduleBoard({
                           ))}
                           {!o && <span className="text-[10px] text-amber-200/80">(closed for new)</span>}
                         </button>
+                      );
+                    // Group Class : heure fixe, toujours ouverte (pas de clic)
+                    if (isGroup)
+                      return isGroupSlot(d, t) ? (
+                        <div key={t} title="Fixed group class: always open" className={`${base} cursor-default bg-emerald-400/20 ring-emerald-300/40 active:scale-100`}>
+                          <span className="text-[12px] font-bold text-emerald-100">{t}</span>
+                          <span className="text-[10.5px] text-emerald-200/80">Open · every week</span>
+                        </div>
+                      ) : (
+                        <div key={t} className={`${base} cursor-default bg-white/[0.02] ring-white/[0.05] active:scale-100`}>
+                          <span className="text-[12px] font-bold text-white/30">{t}</span>
+                          <span className="text-[10.5px] text-white/30">No group class</span>
+                        </div>
+                      );
+                    // Le cours collectif tombe à cette heure : le coach est pris
+                    if (groupBlocks(f.name, d, t))
+                      return (
+                        <div
+                          key={t}
+                          title={`Group Class every ${d}, ${GROUP_TIME}`}
+                          className={`${base} cursor-not-allowed bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0_4px,transparent_4px_8px)] ring-white/10 active:scale-100`}
+                        >
+                          <span className="text-[12px] font-bold text-white/45">{t}</span>
+                          <span className="text-[10.5px] text-white/40">Busy · Group Class</span>
+                        </div>
                       );
                     // Une réservation d'une autre formule tombe à cette heure : le coach est déjà pris
                     if (busy)
@@ -192,7 +224,7 @@ export function ScheduleBoard({
           title={`${f.name} · ${cap(shown.d)} ${shown.t}`}
           people={here(shown.d, shown.t)}
           isOpen={isOpen(shown.d, shown.t)}
-          onToggle={() => toggle(shown.d, shown.t)}
+          onToggle={isGroup ? undefined : () => toggle(shown.d, shown.t)}
           onClose={() => setShown(null)}
         />
       )}
@@ -220,7 +252,7 @@ function CellDialog({
   title: string;
   people: AdminBooking[];
   isOpen: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
   onClose: () => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -268,9 +300,11 @@ function CellDialog({
           ))}
         </ul>
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={onToggle} className="flex-1 rounded-full py-2.5 text-sm font-semibold text-white/75 ring-1 ring-white/15 hover:bg-white/10">
-            {isOpen ? "Close this hour for new bookings" : "Open this hour for new bookings"}
-          </button>
+          {onToggle && (
+            <button type="button" onClick={onToggle} className="flex-1 rounded-full py-2.5 text-sm font-semibold text-white/75 ring-1 ring-white/15 hover:bg-white/10">
+              {isOpen ? "Close this hour for new bookings" : "Open this hour for new bookings"}
+            </button>
+          )}
           <button type="button" onClick={onClose} className="flex-1 rounded-full bg-white/10 py-2.5 text-sm font-bold hover:bg-white/15">
             Close
           </button>

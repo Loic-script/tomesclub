@@ -24,6 +24,10 @@ function grid(start: number, len: number, step: number): string[] {
 
 export type ScheduleFormat = { name: string; grid: string[]; note?: string };
 
+/** Le cours collectif (Group Class) : à heure fixe, toujours ouvert, ces jours-là. */
+export const GROUP_TIME = "19h00 – 20h00";
+export const GROUP_DAYS: readonly Day[] = ["mercredi", "jeudi", "samedi"];
+
 /**
  * Les formules, comme sur la page du site (le nom est aussi la clé). Toutes commencent à 08h00.
  * À domicile : 30 minutes de déplacement entre deux séances (08h00 – 09h30, puis 10h00 – 11h30…).
@@ -37,7 +41,11 @@ export const FORMATS: ScheduleFormat[] = [
   },
   { name: "Intensive", grid: grid(480, 120, 120) },
   { name: "Entreprise", grid: grid(480, 150, 150) },
-  { name: "Group Class", grid: grid(480, 60, 60), note: "Cours collectif en ligne. Plusieurs participants par séance." },
+  {
+    name: "Group Class",
+    grid: [GROUP_TIME],
+    note: "Cours collectif en ligne, à heure fixe : mercredi, jeudi et samedi de 19h00 à 20h00. Plusieurs participants par séance.",
+  },
   {
     name: "Pack famille ou amis",
     grid: grid(480, 60, 90),
@@ -122,4 +130,24 @@ export function slotIsOpen(openHours: ReadonlySet<string>, d: string, t: string)
 export function isFree(taken: SlotRef[], s: SlotRef): boolean {
   if (s.c === GROUP) return taken.filter((x) => x.c === s.c && x.d === s.d && x.t === s.t).length < GROUP_CAP;
   return !taken.some((x) => clash(s, x));
+}
+
+/** La case est-elle l’heure du cours collectif (mercredi, jeudi, samedi 19h00 – 20h00) ? */
+export function isGroupSlot(d: string, t: string): boolean {
+  return t === GROUP_TIME && (GROUP_DAYS as readonly string[]).includes(d);
+}
+
+/** Une case d’une autre formule tombe-t-elle sur le cours collectif (30 min de trajet autour d’un cours à domicile) ? */
+export function groupBlocks(c: string, d: string, t: string): boolean {
+  if (c === GROUP || !(GROUP_DAYS as readonly string[]).includes(d)) return false;
+  return coachClash({ c, d, t }, { c: GROUP, d, t: GROUP_TIME });
+}
+
+/**
+ * La case d’une formule est-elle ouverte ?
+ * Group Class : toujours ouvert à son heure fixe. Les autres : les heures du coach, sauf pendant le cours collectif.
+ */
+export function formatSlotOpen(openHours: ReadonlySet<string>, c: string, d: string, t: string): boolean {
+  if (c === GROUP) return isGroupSlot(d, t);
+  return slotIsOpen(openHours, d, t) && !groupBlocks(c, d, t);
 }

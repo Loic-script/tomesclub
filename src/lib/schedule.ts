@@ -12,7 +12,7 @@ import {
   findFormat,
   isDay,
   isFree,
-  slotIsOpen,
+  formatSlotOpen,
   type SlotRef,
 } from "@/lib/schedule-shared";
 
@@ -63,7 +63,7 @@ export async function publicSchedule(coachId: unknown) {
   for (const f of FORMATS) {
     open[f.name] = {};
     for (const d of DAYS) {
-      const times = f.grid.filter((t) => slotIsOpen(hours, d, t));
+      const times = f.grid.filter((t) => formatSlotOpen(hours, f.name, d, t));
       if (times.length) open[f.name][d] = times;
     }
   }
@@ -117,7 +117,7 @@ export async function bookSlots(input: {
     const made = [];
     for (let i = 0; i < wanted.length; i++) {
       const s = wanted[i]!;
-      if (!slotIsOpen(hours, s.d, s.t) || !isFree(taken, s)) return { error: `Le créneau ${s.c} du ${s.d} (${s.t}) n'est plus disponible.` };
+      if (!formatSlotOpen(hours, s.c, s.d, s.t) || !isFree(taken, s)) return { error: `Le créneau ${s.c} du ${s.d} (${s.t}) n'est plus disponible.` };
       let code = newCode();
       while (await tx.slotBooking.findUnique({ where: { code }, select: { id: true } })) code = newCode();
       const n = Math.max(1, Math.min(60, Math.round(Number(counts[i]) || 1)));
@@ -150,7 +150,7 @@ export async function moveBooking(input: { code?: unknown; phone?: unknown; slot
   if (!booking) return { ok: false as const, error: "Réservation introuvable." };
   const [hours, taken] = await Promise.all([openHoursSet(booking.coachId), takenOf(booking.coachId)]);
   const others = taken.filter((x) => !(x.c === booking.format && x.d === booking.day && x.t === booking.time));
-  if (!slotIsOpen(hours, s.d, s.t) || !isFree(others, s)) return { ok: false as const, error: "Ce créneau n'est plus disponible." };
+  if (!formatSlotOpen(hours, s.c, s.d, s.t) || !isFree(others, s)) return { ok: false as const, error: "Ce créneau n'est plus disponible." };
   const n = Math.max(1, Math.min(60, Math.round(Number(input.count) || booking.sessions)));
   await prisma.slotBooking.update({
     where: { id: booking.id },
