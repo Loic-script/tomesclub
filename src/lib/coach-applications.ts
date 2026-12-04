@@ -195,14 +195,20 @@ function mailer() {
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS?.replace(/\s+/g, "");
   if (!user || !pass) return null;
-  const port = Number(process.env.SMTP_PORT ?? 465);
+  // Port 587 (STARTTLS) : le serveur Hetzner bloque le port 465 vers l'extérieur
+  const port = Number(process.env.SMTP_PORT || 587);
   return {
     from: user,
     transport: nodemailer.createTransport({
-      host: process.env.SMTP_HOST ?? "smtp.gmail.com",
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
       port,
       secure: port === 465,
+      requireTLS: port !== 465,
       auth: { user, pass },
+      // Réponse claire au candidat plutôt qu'une page qui attend sans fin
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 45_000,
     }),
   };
 }
