@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// Le statut (Member, Student, Leader, Teacher) dans un hexagone doré régulier,
+// Le statut (Member, Class Member, Leader, Teacher) dans un hexagone doré régulier,
 // comme le niveau « A1 » de la carte de joueur : intérieur sombre, bord doré, texte doré.
 
 export function StatusHex({ children, title }: { children: ReactNode; title?: string }) {

@@ -19,7 +19,7 @@ export type ScheduledRoomView = {
   startsAt: string;
   whenLabel: string;
   hostName: string;
-  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » */
+  /** Le statut et le niveau de l'hôte, ex : « Class Member · A2 » */
   hostStatus?: string;
   hostId: string | null;
   hostHasPhoto: boolean;

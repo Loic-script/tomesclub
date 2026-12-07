@@ -29,7 +29,7 @@ const FILTERS = [
   { key: "online", label: "Online" },
   { key: "waiting", label: "Waiting" },
   { key: "member", label: "Members" },
-  { key: "student", label: "Students" },
+  { key: "student", label: "Class Members" },
   { key: "leader", label: "Leaders" },
   { key: "teacher", label: "Teachers" },
   { key: "pending", label: "Not finished" },

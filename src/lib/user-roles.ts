@@ -3,23 +3,24 @@ import { notifyMembers } from "@/lib/notifications";
 import { userTypeLabel, type Role } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
 
-// Le type d'utilisateur (Member / Student / Leader / Teacher).
+// Le type d'utilisateur (Member / Class Member / Leader / Teacher).
 // Tout le monde commence "member". Une demande Leader / Teacher attend la réponse de l'admin.
-// Student : automatique pour un Member qui fait l'English course, sans l'admin.
+// Class Member (valeur "student" en base) : automatique quand l'admin confirme le paiement
+// d'un niveau de l'English course (pas pour le test, les leçons gratuites, une salle privée ou un événement).
 // L'admin peut aussi choisir directement le statut de chacun.
 
 /**
- * Le membre fait l'English course : un Member devient Student tout seul.
- * Un Leader / Teacher (ou un Student) ne change pas. Rien à faire s'il n'y a pas encore de fiche.
+ * Le paiement d'un niveau de l'English course est confirmé : un Member devient Class Member.
+ * Un Leader / Teacher (ou un Class Member) ne change pas. Rien à faire s'il n'y a pas encore de fiche.
  */
-export async function becomeStudent(userId: string): Promise<void> {
+export async function becomeClassMember(userId: string): Promise<void> {
   // role "member" dans le filtre : seul un Member change, même si deux appels arrivent en même temps
   const { count } = await prisma.profile.updateMany({ where: { userId, role: "member" }, data: { role: "student" } });
   if (count === 0) return;
   await notifyMembers([userId], {
     kind: "announcement",
-    title: "You are now a Student!",
-    body: "You started the English course. Keep going!",
+    title: "You are now a Class Member!",
+    body: "Your English course payment is confirmed. Enjoy your lessons!",
     link: "/profile",
   });
 }

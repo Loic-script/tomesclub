@@ -33,7 +33,7 @@ export async function refuseRoleAction(userId: string): Promise<void> {
   refresh();
 }
 
-/** Choisit le statut d'un utilisateur : Member, Student, Leader ou Teacher — admin seulement. */
+/** Choisit le statut d'un utilisateur : Member, Class Member, Leader ou Teacher — admin seulement. */
 export async function setRoleAction(userId: string, role: string): Promise<void> {
   await requireAdmin();
   if (!isRole(role)) return;

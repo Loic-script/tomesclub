@@ -22,7 +22,7 @@ export type OpenRoom = {
   name: string;
   topic: string | null;
   hostName: string;
-  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » (« Coach » pour l'admin) */
+  /** Le statut et le niveau de l'hôte, ex : « Class Member · A2 » (« Coach » pour l'admin) */
   hostStatus: string;
   participants: number;
   isPrivate: boolean;
@@ -436,7 +436,7 @@ export type ScheduledRoom = {
   maxParticipants: number | null;
   startsAt: string;
   hostName: string;
-  /** Le statut et le niveau de l'hôte, ex : « Student · A2 » (« Coach » pour l'admin) */
+  /** Le statut et le niveau de l'hôte, ex : « Class Member · A2 » (« Coach » pour l'admin) */
   hostStatus: string;
   /** L'hôte (null = l'admin) et s'il a une photo */
   hostId: string | null;

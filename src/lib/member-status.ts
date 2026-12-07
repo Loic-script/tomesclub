@@ -1,6 +1,6 @@
 import { ENGLISH_LEVELS, userTypeLabel } from "@/lib/onboarding-options";
 
-// Le statut (Member, Student, Leader, Teacher) et le niveau d'un membre, à afficher partout
+// Le statut (Member, Class Member, Leader, Teacher) et le niveau d'un membre, à afficher partout
 // (profil, fiche d'un membre, hôte d'une salle, appel, événement). Utilisable côté serveur et navigateur.
 
 /** Le niveau : celui du test (A1…C2) s'il l'a passé, sinon celui de sa fiche (Beginner…). */
@@ -9,7 +9,7 @@ export function levelText(placementLevel: string | null | undefined, englishLeve
   return ENGLISH_LEVELS.find((level) => level.value === englishLevel)?.label ?? null;
 }
 
-/** Ex : « Student · A2 », « Leader · Beginner », « Member ». */
+/** Ex : « Class Member · A2 », « Leader · Beginner », « Member ». */
 export function statusText(role: string | null | undefined, level: string | null): string {
   return [userTypeLabel(role), level].filter(Boolean).join(" · ");
 }

@@ -346,7 +346,7 @@ function ParticipantFlags() {
           "width:1.1em;height:0.82em;margin-right:0.35em;border-radius:2px;background-size:cover;flex-shrink:0;vertical-align:-0.1em;";
         label.before(flag);
       }
-      // Le statut et le niveau, juste après le nom : « · Student · A2 »
+      // Le statut et le niveau, juste après le nom : « · Class Member · A2 »
       for (const label of document.querySelectorAll<HTMLElement>(
         "[data-lk-participant-name]",
       )) {

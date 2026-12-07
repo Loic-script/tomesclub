@@ -7,7 +7,6 @@ import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, generalModule, weakSections } from "@/lib/placement-shared";
 import { requireMember } from "@/lib/session";
 import { COURSE_OPEN } from "@/lib/course-access";
-import { becomeStudent } from "@/lib/user-roles";
 import { packStatuses } from "@/lib/course-purchases";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
 import { privateRoomPayment } from "@/lib/private-room-payment";
@@ -33,8 +32,6 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
   if (!COURSE_OPEN) redirect("/home");
   const test = await latestPlacement(user.id);
   if (!test) redirect("/level-test");
-  // Il suit l'English course : un Member devient Student (rattrape ceux qui ont passé le test avant cette règle)
-  await becomeStudent(user.id);
 
   // Les leçons : où en est chaque niveau, le numéro MVola de l'admin, le niveau ouvert au départ
   const [statuses, params] = await Promise.all([packStatuses(user.id), searchParams]);

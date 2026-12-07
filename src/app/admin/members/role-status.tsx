@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ROLES, userTypeLabel, type Role } from "@/lib/onboarding-options";
 import { acceptRoleAction, refuseRoleAction, setRoleAction } from "./actions";
 
-// Le statut d'un membre : Member, Student, Leader, Teacher.
+// Le statut d'un membre : Member, Class Member, Leader, Teacher.
 // L'étiquette de couleur est un bouton : un clic ouvre un petit menu pour changer le statut
 // (le membre reçoit une notification). Si une demande Leader / Teacher attend : Accept / Refuse.
 
@@ -19,7 +19,7 @@ export const ROLE_META: Record<Role, { tone: string; ring: string; hint: string;
   student: {
     tone: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30",
     ring: "from-emerald-300 to-teal-600",
-    hint: "Follows the English course",
+    hint: "Paid for an English course level",
     icon: <path d="m2 9 10-5 10 5-10 5zM6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />,
   },
   leader: {
@@ -48,7 +48,7 @@ export function RoleIcon({ role, className = "size-3.5" }: { role: Role; classNa
 
 const MENU_WIDTH = 248;
 
-/** L'étiquette du statut. Un clic ouvre le menu : Member, Student, Leader, Teacher. */
+/** L'étiquette du statut. Un clic ouvre le menu : Member, Class Member, Leader, Teacher. */
 export function StatusPicker({ userId, role, large = false }: { userId: string; role: string; large?: boolean }) {
   const [shown, setShown] = useOptimistic<Role, Role>(roleOf(role), (_, next) => next);
   const [pending, startTransition] = useTransition();

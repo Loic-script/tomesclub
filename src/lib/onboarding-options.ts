@@ -50,12 +50,13 @@ export type UserType = (typeof USER_TYPES)[number]["value"];
 
 /**
  * Tous les statuts. L admin peut donner n importe lequel à chaque utilisateur.
- * Student ne se demande pas : un Member le devient tout seul en faisant l English course
- * (un Leader ou un Teacher garde son statut).
+ * Class Member ne se demande pas : un Member le devient tout seul quand l admin confirme
+ * le paiement d un niveau de l English course (un Leader ou un Teacher garde son statut).
+ * En base, sa valeur reste "student".
  */
 export const ROLES = [
   { value: "member", label: "Member" },
-  { value: "student", label: "Student" },
+  { value: "student", label: "Class Member" },
   { value: "leader", label: "Leader" },
   { value: "teacher", label: "Teacher" },
 ] as const;
