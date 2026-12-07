@@ -46,6 +46,8 @@ export type ProfileFormInitial = {
   userType: string;
   /** true = Leader / Teacher pas encore validé par l'admin. */
   userTypePending: boolean;
+  /** true = Class Member (il a payé un niveau du cours) : le choix « Member » devient « Class Member ». */
+  classMember?: boolean;
   /** L'adresse de la photo déjà enregistrée (mode edit), sinon null. */
   photoUrl: string | null;
 };
@@ -103,6 +105,8 @@ export function ProfileForm({
   const [phone, setPhone] = useState(initial.phone);
   // Rien de choisi au départ (inscription) : le membre doit choisir.
   const [userType, setUserType] = useState(initial.userType);
+  // Après le paiement confirmé d'une leçon, « Member » s'affiche « Class Member »
+  const memberLabel = initial.classMember ? "Class Member" : "Member";
 
   // --- Étape 2 ---
   const [occupations, setOccupations] = useState<OccupationState>(
@@ -139,7 +143,7 @@ export function ProfileForm({
       if (!firstName.trim() || !lastName.trim()) return "Please fill in your first and last name.";
       if (!birthDate) return "Please give your date of birth.";
       if (!country) return "Please choose your country.";
-      if (!userType) return "Please choose who you are: Member, Leader or Teacher.";
+      if (!userType) return `Please choose who you are: ${memberLabel}, Leader or Teacher.`;
     }
     // Au moins une occupation cochée (le détail est facultatif)
     if (index === 1 && !OCCUPATIONS.some((occupation) => occupations[occupation.kind].on)) {
@@ -434,8 +438,8 @@ export function ProfileForm({
                       key={type.value}
                       selected={userType === type.value}
                       onClick={() => setUserType(type.value)}
-                      title={type.label}
-                      hint={type.hint}
+                      title={type.value === "member" ? memberLabel : type.label}
+                      hint={type.value === "member" && initial.classMember ? "I take the English course" : type.hint}
                     />
                   ))}
                 </div>
@@ -443,7 +447,7 @@ export function ProfileForm({
                   <p className="anim-dropdown mt-2.5 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
                     <UiHourglass className="size-4" />
                     {initial.userTypePending || userType !== initial.userType
-                      ? "The admin will check your request. You stay a Member until it is accepted."
+                      ? `The admin will check your request. You stay a ${memberLabel} until it is accepted.`
                       : "Confirmed by the admin."}
                   </p>
                 )}

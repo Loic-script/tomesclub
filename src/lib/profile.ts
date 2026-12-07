@@ -194,9 +194,10 @@ export async function getProfileFormInitial(userId: string): Promise<ProfileForm
     languages: profile.languages,
     englishLevel: profile.englishLevel ?? "",
     interests: profile.interests,
-    // Class Member n'est pas un choix du formulaire : il y apparaît comme "Member"
+    // Class Member (valeur "member" du formulaire) : le choix s'affiche « Class Member » à la place de « Member »
     userType: profile.roleRequest ?? (profile.role === "student" ? "member" : profile.role),
     userTypePending: Boolean(profile.roleRequest),
+    classMember: profile.role === "student",
     photoUrl: profile.photoType ? `/api/profile/photo/${userId}?v=${profile.updatedAt.getTime()}` : null,
   };
 }
