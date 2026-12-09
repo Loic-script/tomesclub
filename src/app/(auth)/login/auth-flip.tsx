@@ -140,12 +140,12 @@ export function AuthFlip() {
               Admin sign in →
             </button>
           </p>
-          {/* Petit lien, sans style : la page « À propos » du site (l'appli et ses développeurs) */}
+          {/* Petit lien, sans style : les mentions légales du site (éditeur, développeurs TwinsDev) */}
           <a
-            href="https://misterrindra.mg/a-propos-tomes-club.html"
+            href="https://misterrindra.mg/mentions-legales-tomes-club.html"
             className="mt-1 inline-block text-[11px] text-zinc-400 hover:underline"
           >
-            About
+            Legal notice
           </a>
         </Face>
 

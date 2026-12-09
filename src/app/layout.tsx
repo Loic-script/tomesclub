@@ -23,6 +23,14 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: { default: "Tomes Club", template: "%s · Tomes Club" },
   description: "Tomes Club — Motivate, Activate, Develop",
+  // Signature des développeurs (balises <meta name="author"> / "creator" lues par les moteurs de recherche)
+  authors: [
+    { name: "TwinsDev", url: "https://twinsdev.ucan-mih.com" },
+    { name: "RAZAFIMAMONJY Faneva Loic" },
+    { name: "RAZAFIMAMONJY Fahendrena Marco" },
+  ],
+  creator: "TwinsDev",
+  publisher: "Personal English Coaching with Rindra – Tomes Club",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
