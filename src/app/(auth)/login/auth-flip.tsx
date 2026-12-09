@@ -140,6 +140,13 @@ export function AuthFlip() {
               Admin sign in →
             </button>
           </p>
+          {/* Petit lien, sans style : la page « À propos » du site (l'appli et ses développeurs) */}
+          <a
+            href="https://misterrindra.mg/a-propos-tomes-club.html"
+            className="mt-1 inline-block text-[11px] text-zinc-400 hover:underline"
+          >
+            About
+          </a>
         </Face>
 
         {/* ----- Verso : l'admin ----- */}
