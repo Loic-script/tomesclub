@@ -1,24 +1,19 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  FREE_MODULES,
-  formatAriary,
-  isFreeModule,
   type LessonModule,
   type LessonPack,
   type PackId,
   type PackStatus,
 } from "@/lib/lessons-shared";
-import { buyLessonsAction } from "./actions";
 import { MagicCircle, Mascot, StarSky } from "./game-art";
 
 // Les leçons, façon menu de jeu : un ciel étoilé, un carrousel de modules (la carte du centre
 // en grand avec un cadre doré, les voisines plus petites), « START LESSON », et une barre de
-// dialogue en bas avec la mascotte. Modules 1-2 gratuits ; les autres : payer le niveau (MVola).
+// dialogue en bas avec la mascotte. Les leçons sont gratuites : l'abonnement ouvre les niveaux
+// (Member : aucun ; Class : son niveau et le suivant ; Pro : tous).
 
 const rise = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
@@ -28,9 +23,6 @@ export function LessonsSection({
   allowed,
   myLevel,
   initialPack,
-  mvola,
-  orange,
-  receiver,
 }: {
   packs: LessonPack[];
   statuses: Record<PackId, PackStatus>;
@@ -39,24 +31,17 @@ export function LessonsSection({
   /** Le niveau du membre (son test) */
   myLevel: string;
   initialPack: PackId;
-  mvola: string | null;
-  orange: string | null;
-  receiver: string | null;
 }) {
-  const router = useRouter();
   const [selected, setSelected] = useState<PackId>(initialPack);
   const [focus, setFocus] = useState(0);
-  const [paying, setPaying] = useState(false);
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
   const pack = packs.find((p) => p.id === selected) ?? packs[0];
   const status = statuses[pack.id];
-  const unlocked = status === "paid";
+  // Ouvert : l'abonnement ouvre ce niveau (ou il a été payé avant)
+  const unlocked = status === "paid" || allowed.includes(pack.id);
   const modules = pack.modules;
   const current: LessonModule | undefined = modules[focus];
-  // Le niveau est fermé par l'abonnement (Member : tous ; Class : sauf son niveau et le suivant)
-  const planLocked = !unlocked && !allowed.includes(pack.id);
-  const isOpen = (m: LessonModule) => unlocked || (!planLocked && isFreeModule(m.n));
+  const planLocked = !unlocked;
+  const isOpen = (m: LessonModule | undefined) => Boolean(m) && unlocked;
   const planMessage =
     allowed.length === 0
       ? "Courses are for Class Member and Pro Member."
@@ -65,19 +50,8 @@ export function LessonsSection({
   function choosePack(id: PackId) {
     setSelected(id);
     setFocus(0);
-    setError("");
   }
   const move = (step: number) => setFocus((f) => Math.min(modules.length - 1, Math.max(0, f + step)));
-
-  function sendPayment(value: PaymentDraft) {
-    setPaying(false);
-    setError("");
-    startTransition(async () => {
-      const result = await buyLessonsAction(pack.id, { method: value.method, ref: value.ref, proofId: value.proofId });
-      if (result.error) setError(result.error);
-      router.refresh();
-    });
-  }
 
   // Glisser au doigt (téléphone) : gauche / droite
   const startX = useRef<number | null>(null);
@@ -151,19 +125,19 @@ export function LessonsSection({
           <p className="font-display text-[13px] font-extrabold uppercase tracking-[0.2em] text-[#f3d98b]">
             {pack.label} <span className="text-white/45">·</span> <span className="text-white/80">{pack.name}</span>
           </p>
-          <StatusPill status={status} price={pack.price} hasModules={modules.length > 0} />
+          <StatusPill open={unlocked} hasModules={modules.length > 0} />
         </div>
 
         {modules.length === 0 ? (
           <div className="px-6 pb-8 pt-10 text-center">
             <LockIcon className="mx-auto size-10 text-[#e9c46a]/70" />
             <p className="mt-3 font-display text-xl font-extrabold text-white">Coming soon</p>
-            <p className="mt-1 text-[13.5px] text-white/65">The lessons of {pack.name} are being prepared. Premium price: {formatAriary(pack.price)}.</p>
+            <p className="mt-1 text-[13.5px] text-white/65">The lessons of {pack.name} are being prepared.</p>
           </div>
         ) : (
           <>
             <p className="game-blink mt-3 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-white/55">
-              {current && isOpen(current) ? "Tap the card to start" : "Premium lesson"}
+              {current && isOpen(current) ? "Tap the card to start" : "Locked by your plan"}
             </p>
 
             {/* Le carrousel */}
@@ -187,7 +161,7 @@ export function LessonsSection({
                   zIndex: 10 - Math.abs(d),
                 };
                 const face = (
-                  <ModuleFace m={m} total={modules.length} center={center} open={open} free={isFreeModule(m.n)} />
+                  <ModuleFace m={m} total={modules.length} center={center} open={open} />
                 );
                 const cls = `absolute left-1/2 top-0 h-full w-[56%] rounded-[1.4rem] text-left transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] ${
                   center ? "game-gold bg-[linear-gradient(160deg,#241443,#140b26_60%,#2a0b24)]" : "bg-[linear-gradient(160deg,#21133d,#140b26)] ring-1 ring-[#e9c46a]/25"
@@ -204,8 +178,8 @@ export function LessonsSection({
                     type="button"
                     role="option"
                     aria-selected={center}
-                    aria-label={center ? `${m.title}: premium, locked` : `Module ${m.n}: ${m.title}`}
-                    onClick={() => (center ? status !== "pending" && !planLocked && setPaying(true) : setFocus(i))}
+                    aria-label={center ? `${m.title}: locked by your plan` : `Module ${m.n}: ${m.title}`}
+                    onClick={() => !center && setFocus(i)}
                     className={cls}
                     style={style}
                   >
@@ -269,29 +243,8 @@ export function LessonsSection({
                   <LockIcon className="size-4" />
                   See the plans
                 </Link>
-              ) : status === "pending" ? (
-                <p className="flex items-center gap-2 py-2 text-[13px] font-bold uppercase tracking-[0.14em] text-accent">
-                  <HourglassIcon className="size-4" />
-                  Checking your payment
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setPaying(true)}
-                  disabled={pending}
-                  className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-6 py-2.5 font-display text-[14px] font-extrabold uppercase tracking-[0.12em] text-[#2a0a1c] shadow-[0_14px_28px_-12px_rgba(233,196,106,0.8)] transition duration-300 hover:-translate-y-0.5 active:scale-[0.97] disabled:opacity-60"
-                >
-                  <UnlockIcon className="size-4 transition-transform duration-300 group-hover:-rotate-12" />
-                  {pending ? "Sending..." : `Unlock ${pack.label} · ${formatAriary(pack.price)}`}
-                </button>
-              )}
+              ) : null}
               {planLocked && <p className="text-center text-[11.5px] text-white/50">{planMessage}</p>}
-              {!unlocked && !planLocked && status !== "pending" && (
-                <p className="text-center text-[11.5px] text-white/50">
-                  {status === "refused" ? "Your last payment was not confirmed. " : ""}
-                  Modules 1–{FREE_MODULES} free · one payment opens modules {FREE_MODULES + 1}–{modules.length}
-                </p>
-              )}
             </div>
 
             {/* La barre de dialogue, avec la mascotte */}
@@ -300,7 +253,7 @@ export function LessonsSection({
                 <Mascot className="-mt-10 size-20 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]" />
                 <div className="min-w-0 pb-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e9c46a]">
-                    Module {current.n} · {planLocked ? "Locked by your plan" : isFreeModule(current.n) ? "Free" : unlocked ? "Premium" : "Premium, locked"}
+                    Module {current.n} · {planLocked ? "Locked by your plan" : "Open"}
                   </p>
                   <p key={`${pack.id}-${current.n}`} className="game-type text-[14px] font-semibold leading-snug text-[#f6e7b8]">
                     {current.summary ?? current.title}
@@ -332,9 +285,7 @@ export function LessonsSection({
                   <span aria-hidden className="game-stars pointer-events-none absolute inset-0 -z-10 opacity-50" />
                   <span className="flex items-center justify-between gap-2">
                     <HexNumber n={m.n} open={open} />
-                    {isFreeModule(m.n) && !planLocked ? (
-                      <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Free</span>
-                    ) : open ? (
+                    {open ? (
                       <span className="flex size-5 items-center justify-center rounded-full bg-[#e9c46a]/25 text-[#f3d98b]">
                         <CheckIcon className="size-3" />
                       </span>
@@ -355,11 +306,8 @@ export function LessonsSection({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => {
-                        setFocus(i);
-                        if (status !== "pending" && !planLocked) setPaying(true);
-                      }}
-                      aria-label={`${m.title}: premium, locked`}
+                      onClick={() => setFocus(i)}
+                      aria-label={`${m.title}: locked by your plan`}
                       className={tile}
                     >
                       {inner}
@@ -372,31 +320,12 @@ export function LessonsSection({
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="mt-3 rounded-2xl bg-red-500/15 px-4 py-3 text-[13.5px] font-semibold text-red-100 ring-1 ring-red-300/30">
-          {error}
-        </p>
-      )}
-
-      {paying && (
-        <PaymentDialog
-          eyebrow={`Lessons · ${pack.label} ${pack.name}`}
-          amountLabel={formatAriary(pack.price)}
-          intro={`Unlock all the premium modules of ${pack.label} for ${formatAriary(pack.price)}. Send it to the admin by MVola or Orange Money. The admin checks it and opens the modules.`}
-          mvola={mvola}
-          orange={orange}
-          receiver={receiver}
-          initial={null}
-          onCancel={() => setPaying(false)}
-          onPaid={sendPayment}
-        />
-      )}
     </section>
   );
 }
 
 /** Le contenu d'une carte de module. */
-function ModuleFace({ m, total, center, open, free }: { m: LessonModule; total: number; center: boolean; open: boolean; free: boolean }) {
+function ModuleFace({ m, total, center, open }: { m: LessonModule; total: number; center: boolean; open: boolean }) {
   return (
     <span className="relative flex h-full flex-col overflow-hidden rounded-[1.4rem] p-3.5">
       {/* Le grand numéro doré en filigrane */}
@@ -407,10 +336,8 @@ function ModuleFace({ m, total, center, open, free }: { m: LessonModule; total: 
         <span className={`font-display text-[11px] font-extrabold uppercase tracking-[0.2em] ${center ? "text-[#e9c46a]" : "text-white/50"}`}>
           {String(m.n).padStart(2, "0")} / {String(total).padStart(2, "0")}
         </span>
-        {free ? (
-          <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Free</span>
-        ) : open ? (
-          <span className="rounded-full bg-[#e9c46a]/20 px-2 py-0.5 text-[10px] font-bold text-[#f3d98b]">Premium</span>
+        {open ? (
+          <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Open</span>
         ) : (
           <LockIcon className={`size-4 ${center ? "text-[#e9c46a]" : "text-white/40"}`} />
         )}
@@ -450,24 +377,20 @@ function StartHint() {
   return pending ? <span role="status" aria-label="Opening" className="size-4 animate-spin rounded-full border-2 border-[#e9c46a]/30 border-t-[#e9c46a]" /> : null;
 }
 
-function StatusPill({ status, price, hasModules }: { status: PackStatus; price: number; hasModules: boolean }) {
-  if (status === "paid")
+function StatusPill({ open, hasModules }: { open: boolean; hasModules: boolean }) {
+  if (!hasModules)
+    return <span className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-bold text-white/75 ring-1 ring-white/15">Soon</span>;
+  if (open)
     return (
       <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100 ring-1 ring-emerald-300/30">
         <CheckIcon className="size-3" />
-        Unlocked
-      </span>
-    );
-  if (status === "pending")
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/20 px-2.5 py-1 text-[11px] font-bold text-accent ring-1 ring-accent/30">
-        <HourglassIcon className="size-3" />
-        Checking
+        Open
       </span>
     );
   return (
-    <span className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-bold text-white/75 ring-1 ring-white/15">
-      {hasModules ? "Premium" : "Soon"} · {formatAriary(price)}
+    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-bold text-white/75 ring-1 ring-white/15">
+      <LockIcon className="size-3" />
+      Your plan
     </span>
   );
 }
@@ -496,25 +419,10 @@ function LockIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-function UnlockIcon({ className }: { className?: string }) {
-  return (
-    <svg {...svg} className={className}>
-      <rect x="4" y="10" width="16" height="11" rx="2.5" />
-      <path d="M8 10V7a4 4 0 0 1 7.7-1.5" />
-    </svg>
-  );
-}
 function CheckIcon({ className }: { className?: string }) {
   return (
     <svg {...svg} strokeWidth={3.2} className={className}>
       <path d="m5 12 5 5 9-10" />
-    </svg>
-  );
-}
-function HourglassIcon({ className }: { className?: string }) {
-  return (
-    <svg {...svg} className={className}>
-      <path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" />
     </svg>
   );
 }

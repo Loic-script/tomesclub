@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { canOpenModule } from "@/lib/course-purchases";
+import { canOpenPack } from "@/lib/course-purchases";
 import { loadLessonHtml } from "@/lib/lessons";
 import { findPack } from "@/lib/lessons-shared";
 import { latestPlacement } from "@/lib/placement";
@@ -36,7 +36,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
   const pack = findPack(packId.toUpperCase());
   const lesson = pack?.modules.find((m) => m.n === n);
   if (!pack || !lesson) notFound();
-  if (!(await canOpenModule(user.id, pack.id, n))) redirect(`/course?pack=${pack.id}#lessons`);
+  if (!(await canOpenPack(user.id, pack.id))) redirect(`/course?pack=${pack.id}#lessons`);
 
   const html = await loadLessonHtml(pack.id, n);
   if (!html) notFound();
@@ -45,7 +45,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
   const prev = pack.modules[index - 1] ?? null;
   const next = pack.modules[index + 1] ?? null;
   // Le module suivant est-il ouvert pour ce membre ?
-  const nextOpen = next ? await canOpenModule(user.id, pack.id, next.n) : false;
+  const nextOpen = Boolean(next);
 
   return (
     <>

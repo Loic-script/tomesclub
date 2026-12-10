@@ -150,7 +150,7 @@ export const LESSON_PACKS: LessonPack[] = [
  * Les niveaux ouverts selon l'abonnement (tableau des abonnements) :
  *  - Member : aucun ; Class Member : son niveau et le suivant (B1 : B1 et B2) + Business English ;
  *  - Pro Member : tous les niveaux. Un niveau déjà payé reste ouvert.
- * On paie toujours le niveau par MVola / Orange Money (pas en tickets).
+ * Les leçons sont gratuites : l'abonnement suffit (plus de paiement par niveau).
  */
 const LEVEL_ORDER: PackId[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 export function packsForPlan(plan: "class" | "pro" | null, myLevel: string): PackId[] {

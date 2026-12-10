@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { delay, GlassCard } from "@/components/app-ui";
 import { PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
+import { PaymentSentDialog } from "@/components/payment-sent-dialog";
 import { PlanCards, YearlyToggle } from "@/components/plan-cards";
 import { stubNotches, TicketIcon } from "@/components/ticket-icon";
 import { formatAriary } from "@/lib/lessons-shared";
@@ -92,6 +93,8 @@ export function TicketShop({
   const [yearly, setYearly] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Le paiement est parti : la fenêtre « Please wait for the admin »
+  const [sent, setSent] = useState<{ offer: Offer; draft: PaymentDraft } | null>(null);
   const [pending, startTransition] = useTransition();
   const mine = COLUMNS.findIndex((column) => column.id === currentPlan);
 
@@ -109,11 +112,8 @@ export function TicketShop({
         { method: draft.method, ref: draft.ref, proofId: draft.proofId },
       );
       setOffer(null);
-      setMessage(
-        error
-          ? { ok: false, text: error }
-          : { ok: true, text: `Payment sent for ${offerTitle(chosen)}. You get a notification when the admin confirms it.` },
-      );
+      if (error) setMessage({ ok: false, text: error });
+      else setSent({ offer: chosen, draft });
     });
   }
 
@@ -270,6 +270,24 @@ export function TicketShop({
           Plan tickets are used first and end with the week or the 30 days. Bought tickets never expire.
         </p>
       </GlassCard>
+
+      {sent && (
+        <PaymentSentDialog
+          what={offerTitle(sent.offer)}
+          amountLabel={formatAriary(offerPrice(sent.offer))}
+          method={sent.draft.method}
+          reference={sent.draft.ref.trim()}
+          screenshot={Boolean(sent.draft.proofId)}
+          after={
+            sent.offer.kind === "pack"
+              ? `your ${formatTickets(sent.offer.tickets)} arrive`
+              : currentPlan
+                ? "this month is added after your current plan"
+                : "your plan starts and your tickets arrive"
+          }
+          onClose={() => setSent(null)}
+        />
+      )}
 
       {offer && (
         <PaymentDialog

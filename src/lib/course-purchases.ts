@@ -1,15 +1,13 @@
 import "server-only";
-import { notifyAdmin } from "@/lib/admin-notifications";
-import { findPack, formatAriary, isFreeModule, LESSON_PACKS, packsForPlan, type PackId, type PackStatus } from "@/lib/lessons-shared";
+import { findPack, LESSON_PACKS, packsForPlan, type PackId, type PackStatus } from "@/lib/lessons-shared";
 import { notifyMembers } from "@/lib/notifications";
-import { isOwnProof } from "@/lib/payment-proofs";
-import { asPayMethod, PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
+import { asPayMethod, type PayMethod } from "@/lib/payment-methods";
 import { latestPlacement } from "@/lib/placement";
 import { prisma } from "@/lib/prisma";
 import { getWallet } from "@/lib/tickets";
 
-// L'achat des modules premium d'un niveau : le membre paie par MVola (référence et/ou capture),
-// l'admin vérifie dans « Payments », puis confirme ou refuse. Confirmé = tout le niveau est ouvert.
+// Les leçons sont gratuites : l'abonnement ouvre les niveaux (voir packsForPlan).
+// Les anciens achats de niveaux (MVola, vérifiés par l'admin dans « Payments ») restent ouverts.
 
 /** Où en est chaque niveau pour ce membre (payé l'emporte sur en attente, puis refusé). */
 export async function packStatuses(userId: string): Promise<Record<PackId, PackStatus>> {
@@ -35,52 +33,16 @@ export async function allowedPacks(userId: string): Promise<PackId[]> {
 }
 
 /**
- * Le membre peut-il ouvrir ce module ?
- * Niveau payé et confirmé : tout est ouvert. Sinon il faut que l'abonnement ouvre ce niveau,
- * et seuls les modules gratuits sont ouverts.
+ * Le membre peut-il ouvrir les leçons de ce niveau ? Les leçons sont gratuites, selon l'abonnement :
+ * un niveau ouvert par l'abonnement = tous ses modules. Un niveau payé avant reste ouvert.
  */
-export async function canOpenModule(userId: string, packId: string, n: number): Promise<boolean> {
+export async function canOpenPack(userId: string, packId: string): Promise<boolean> {
+  if ((await allowedPacks(userId)).includes(packId as PackId)) return true;
   const paid = await prisma.coursePurchase.findFirst({
     where: { userId, pack: packId, status: "paid" },
     select: { id: true },
   });
-  if (paid) return true;
-  if (!isFreeModule(n)) return false;
-  return (await allowedPacks(userId)).includes(packId as PackId);
-}
-
-/** Le membre envoie son paiement pour un niveau. Rend un message d'erreur, ou null si c'est bon. */
-export async function requestCoursePurchase(
-  user: { id: string; name: string },
-  packId: string,
-  payment: { method: PayMethod; ref: string; proofId: string | null },
-): Promise<string | null> {
-  const pack = findPack(packId);
-  if (!pack) return "This level does not exist.";
-  const ref = payment.ref.trim().slice(0, 60);
-  const proofId = payment.proofId && (await isOwnProof(payment.proofId, user.id)) ? payment.proofId : null;
-  if (ref.length < 4 && !proofId) return "Give the payment reference or a screenshot of the payment.";
-  if (!(await allowedPacks(user.id)).includes(pack.id)) {
-    return "Your plan does not open this level. Class Member opens your level and the next, Pro Member opens all levels.";
-  }
-
-  const open = await prisma.coursePurchase.findFirst({
-    where: { userId: user.id, pack: pack.id, status: { in: ["pending", "paid"] } },
-    select: { status: true },
-  });
-  if (open?.status === "paid") return "You already have this level.";
-  if (open?.status === "pending") return "Your payment is already waiting for the admin.";
-
-  await prisma.coursePurchase.create({
-    data: { userId: user.id, pack: pack.id, amount: pack.price, paymentMethod: payment.method, paymentRef: ref || null, paymentProofId: proofId },
-  });
-  await notifyAdmin({
-    kind: "payment",
-    title: `Lesson payment · ${pack.label} ${pack.name}`,
-    body: `${user.name} · ${formatAriary(pack.price)} · ${PAY_METHOD_NAMES[payment.method]}${ref ? ` · ref ${ref}` : " · screenshot"}`,
-    link: "/admin/payments",
-  });
-  return null;
+  return Boolean(paid);
 }
 
 export type CoursePaymentRow = {

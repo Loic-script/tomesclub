@@ -9,7 +9,6 @@ import { requireMember } from "@/lib/session";
 import { COURSE_OPEN } from "@/lib/course-access";
 import { allowedPacks, packStatuses } from "@/lib/course-purchases";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
-import { privateRoomPayment } from "@/lib/private-room-payment";
 import { LessonsSection } from "./lessons-section";
 import { MagicCircle, StarSky } from "./game-art";
 
@@ -35,7 +34,6 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
 
   // Les leçons : où en est chaque niveau, le numéro MVola de l'admin, le niveau ouvert au départ
   const [statuses, params, allowed] = await Promise.all([packStatuses(user.id), searchParams, allowedPacks(user.id)]);
-  const payment = privateRoomPayment();
   const asked = typeof params.pack === "string" ? findPack(params.pack) : null;
   const mine = findPack(test.level);
   // L'onglet ouvert au départ : celui demandé dans l'adresse, sinon le niveau du membre (A2 -> onglet A2)
@@ -97,16 +95,13 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
           </Link>
         </section>
 
-        {/* Les leçons : modules 1-2 gratuits, les autres premium (paiement MVola confirmé par l'admin) */}
+        {/* Les leçons : gratuites, les niveaux ouverts dépendent de l'abonnement */}
         <LessonsSection
           packs={LESSON_PACKS}
           statuses={statuses}
           allowed={allowed}
           myLevel={test.level}
           initialPack={initialPack}
-          mvola={payment.mvola}
-          orange={payment.orange}
-          receiver={payment.receiver}
         />
 
         {/* Les vidéos : ajoutées par le coach */}
