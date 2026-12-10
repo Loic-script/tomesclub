@@ -2,22 +2,25 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MANUAL_ROLES, ROLES, userTypeLabel, type Role } from "@/lib/onboarding-options";
+import { ROLES, userTypeLabel, type Role } from "@/lib/onboarding-options";
 import { acceptRoleAction, refuseRoleAction, setRoleAction } from "./actions";
 
-// Le statut d'un membre : Member, Class Member, Pro Member, Leader, Coach.
-// Class / Pro viennent d'un abonnement (bloc « Tickets » de la fiche) : le menu propose Member, Leader, Coach.
-// L'étiquette de couleur est un bouton : un clic ouvre un petit menu pour changer le statut
-// (le membre reçoit une notification). Si une demande Leader / Teacher attend : Accept / Refuse.
+// Deux statuts par membre :
+//  - l'abonnement (Member, Class Member, Pro Member) : vient du paiement, ou du bloc « Tickets » de la fiche ;
+//  - le rôle donné par l'admin (aucun, Leader, Coach) : l'étiquette ci-dessous est un bouton qui ouvre
+//    un petit menu pour le changer (le membre reçoit une notification). Une ancienne demande Leader / Coach : Accept / Refuse.
 
-export const ROLE_META: Record<Role, { tone: string; ring: string; hint: string; icon: ReactNode }> = {
+/** Tous les statuts qu'on peut afficher (abonnement ou rôle). */
+export type StatusKey = Role | "class" | "pro";
+
+export const STATUS_META: Record<StatusKey, { tone: string; ring: string; hint: string; icon: ReactNode }> = {
   member: {
     tone: "bg-white/10 text-white/80 ring-white/15",
     ring: "from-white/45 to-white/10",
-    hint: "Joins the club",
+    hint: "No Leader or Coach role",
     icon: <path d="M16 19a4 4 0 0 0-8 0M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />,
   },
-  student: {
+  class: {
     tone: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30",
     ring: "from-emerald-300 to-teal-600",
     hint: "Class plan (30 days, 40 tickets)",
@@ -42,20 +45,33 @@ export const ROLE_META: Record<Role, { tone: string; ring: string; hint: string;
     icon: <path d="M3 5h18v11H3zM8 21l4-5 4 5M7 9h6M7 12h9" />,
   },
 };
+export const ROLE_META = STATUS_META;
 
 export const roleOf = (role: string | null | undefined): Role => (ROLES.find((r) => r.value === role)?.value ?? "member");
 
-export function RoleIcon({ role, className = "size-3.5" }: { role: Role; className?: string }) {
+export function RoleIcon({ role, className = "size-3.5" }: { role: StatusKey; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
-      {ROLE_META[role].icon}
+      {STATUS_META[role].icon}
     </svg>
+  );
+}
+
+/** L'abonnement en cours, en étiquette de couleur (Member n'a pas d'étiquette). */
+export function PlanChip({ plan, large = false }: { plan: "class" | "pro" | null; large?: boolean }) {
+  if (!plan) return null;
+  const meta = STATUS_META[plan];
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold ring-1 ${meta.tone} ${large ? "px-3.5 py-2 text-sm" : "px-2.5 py-1 text-[11px]"}`}>
+      <RoleIcon role={plan} className={large ? "size-4" : "size-3.5"} />
+      {plan === "class" ? "Class Member" : "Pro Member"}
+    </span>
   );
 }
 
 const MENU_WIDTH = 248;
 
-/** L'étiquette du statut. Un clic ouvre le menu : Member, Class Member, Leader, Teacher. */
+/** L'étiquette du rôle. Un clic ouvre le menu : aucun (Member), Leader, Coach. */
 export function StatusPicker({ userId, role, large = false }: { userId: string; role: string; large?: boolean }) {
   const [shown, setShown] = useOptimistic<Role, Role>(roleOf(role), (_, next) => next);
   const [pending, startTransition] = useTransition();
@@ -113,7 +129,7 @@ export function StatusPicker({ userId, role, large = false }: { userId: string; 
         type="button"
         aria-haspopup="menu"
         aria-expanded={Boolean(pos)}
-        title="Change the status"
+        title="Change the role"
         onClick={toggle}
         className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold ring-1 transition duration-200 hover:brightness-125 active:scale-95 ${meta.tone} ${
           large ? "px-3.5 py-2 text-sm" : "px-2.5 py-1 text-[11px]"
@@ -140,13 +156,13 @@ export function StatusPicker({ userId, role, large = false }: { userId: string; 
           <div
             ref={menu}
             role="menu"
-            aria-label="Choose a status"
+            aria-label="Choose a role"
             style={{ top: pos.top, left: pos.left, width: MENU_WIDTH, translate: pos.up ? "0 -100%" : undefined }}
             className="fixed z-[80]"
           >
             <div className="anim-pop overflow-hidden rounded-2xl border border-white/15 bg-[#22102f]/95 p-1.5 text-white shadow-2xl shadow-black/60 backdrop-blur-xl">
-              <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Change the status</p>
-              {ROLES.filter((r) => (MANUAL_ROLES as readonly string[]).includes(r.value)).map((r) => {
+              <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Leader or Coach role</p>
+              {ROLES.map((r) => {
                 const m = ROLE_META[r.value];
                 const on = r.value === shown;
                 return (
@@ -173,7 +189,7 @@ export function StatusPicker({ userId, role, large = false }: { userId: string; 
                   </button>
                 );
               })}
-              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] leading-snug text-white/40">The member gets a notification. Class and Pro Member: give a plan in the Tickets box of the profile.</p>
+              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] leading-snug text-white/40">The member gets a notification. Class and Pro Member come from a plan (Tickets box of the profile).</p>
             </div>
           </div>,
           document.body,

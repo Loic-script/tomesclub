@@ -17,13 +17,18 @@ export const WEEKLY_FREE_TICKETS = 3;
 /** La durée d'un abonnement (jours). */
 export const PLAN_DAYS = 30;
 
-/** Les abonnements. `role` = la valeur du statut en base (Class Member reste "student"). */
+/** Les abonnements (profile.plan en base). */
 export const PLANS = {
-  class: { id: "class", role: "student", label: "Class Member", tickets: 40, monthly: 40000, yearly: 30000 },
-  pro: { id: "pro", role: "pro", label: "Pro Member", tickets: 100, monthly: 100000, yearly: 75000 },
+  class: { id: "class", label: "Class Member", tickets: 40, monthly: 40000, yearly: 30000 },
+  pro: { id: "pro", label: "Pro Member", tickets: 100, monthly: 100000, yearly: 75000 },
 } as const;
 export type PlanId = keyof typeof PLANS;
 export const isPlanId = (value: unknown): value is PlanId => value === "class" || value === "pro";
+
+/** L'abonnement encore valable (sa date de fin n'est pas passée), sinon null = Member. */
+export function activePlan(plan: string | null | undefined, until: Date | null | undefined, now = new Date()): PlanId | null {
+  return isPlanId(plan) && until && until > now ? plan : null;
+}
 
 /** Le prix d'un mois d'abonnement (tarif réduit = engagement 1 an, payé chaque mois). */
 export const planPrice = (plan: PlanId, yearly: boolean): number => (yearly ? PLANS[plan].yearly : PLANS[plan].monthly);

@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { delay, GlassCard } from "@/components/app-ui";
 import { PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
-import { sideNotches, TicketIcon } from "@/components/ticket-icon";
+import { PlanCards, YearlyToggle } from "@/components/plan-cards";
+import { stubNotches, TicketIcon } from "@/components/ticket-icon";
 import { formatAriary } from "@/lib/lessons-shared";
 import {
   formatTickets,
@@ -19,9 +20,16 @@ import {
 } from "@/lib/tickets-shared";
 import { buyTicketsAction } from "./actions";
 
-// Les packs de tickets (petits tickets à encoches) et la comparaison des abonnements :
-// on compare et on choisit dans le même tableau. Un clic ouvre la fenêtre de paiement
-// MVola / Orange Money ; l'admin vérifie ensuite le paiement.
+// Les packs de tickets (tickets horizontaux avec un talon doré), les cartes d'abonnement,
+// puis le tableau pour comparer. Un clic ouvre la fenêtre de paiement MVola / Orange Money ;
+// l'admin vérifie ensuite le paiement.
+
+/** Le nom et la petite phrase de chaque pack (5, 10, 20 tickets). */
+const PACK_INFO: Record<number, { name: string; text: string }> = {
+  5: { name: "Starter Pack", text: "A few rooms and calls to start." },
+  10: { name: "Regular Pack", text: "A good week of rooms and calls." },
+  20: { name: "Power Pack", text: "Enough for coaching or many events." },
+};
 
 type Offer = { kind: "pack"; tickets: number } | { kind: PlanId; yearly: boolean };
 
@@ -130,61 +138,76 @@ export function TicketShop({
         </div>
         <p className="mt-0.5 text-[13px] text-white/55">Bought tickets never expire.</p>
 
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          {TICKET_PACKS.map((tickets) => (
-            <button
-              key={tickets}
-              type="button"
-              disabled={pending}
-              onClick={() => choose({ kind: "pack", tickets })}
-              aria-label={`Buy ${formatTickets(tickets)} for ${formatAriary(tickets * TICKET_PRICE)}`}
-              style={sideNotches(8)}
-              className="group flex flex-col items-center rounded-xl bg-[linear-gradient(165deg,rgba(255,214,110,0.22),rgba(245,165,36,0.08))] px-2 pb-3 pt-3.5 text-white outline-none transition duration-200 hover:-translate-y-0.5 hover:bg-[linear-gradient(165deg,rgba(255,214,110,0.32),rgba(245,165,36,0.14))] focus-visible:bg-[linear-gradient(165deg,rgba(255,214,110,0.45),rgba(245,165,36,0.2))] disabled:opacity-60"
-            >
-              <span className="font-display text-[1.7rem] font-extrabold leading-none tabular-nums text-amber-100">{tickets}</span>
-              <span className="mt-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-amber-200/70">tickets</span>
-              <span aria-hidden className="my-2.5 w-[70%] border-t border-dashed border-amber-200/30" />
-              <span className="text-[12px] font-bold tabular-nums text-white/85">{formatAriary(tickets * TICKET_PRICE)}</span>
-            </button>
-          ))}
+        <div className="mt-4 space-y-3">
+          {TICKET_PACKS.map((tickets) => {
+            const info = PACK_INFO[tickets];
+            return (
+              <button
+                key={tickets}
+                type="button"
+                disabled={pending}
+                onClick={() => choose({ kind: "pack", tickets })}
+                aria-label={`Buy the ${info?.name ?? "pack"}: ${formatTickets(tickets)} for ${formatAriary(tickets * TICKET_PRICE)}`}
+                className="group block w-full text-left outline-none drop-shadow-[0_12px_20px_rgba(20,6,30,0.45)] transition duration-200 enabled:hover:-translate-y-0.5 disabled:opacity-60"
+              >
+                <span
+                  style={stubNotches("30%", 10)}
+                  className="relative flex min-h-[7.25rem] overflow-hidden rounded-[1.25rem] bg-[linear-gradient(120deg,#3d1a52,#2a1238)] ring-0"
+                >
+                  {/* Le talon doré : le nombre de tickets */}
+                  <span className="relative flex w-[30%] flex-col items-center justify-center bg-[linear-gradient(150deg,#ffdc78,#f5a524_60%,#e8641c)] px-2 text-[#2a1238]">
+                    <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_35%,rgba(255,255,255,0.35)_50%,transparent_65%)]" />
+                    <span className="relative font-display text-[2.4rem] font-extrabold leading-none tabular-nums">{tickets}</span>
+                    <span className="relative mt-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.24em] opacity-70">tickets</span>
+                  </span>
+
+                  {/* La ligne de découpe, alignée sur les encoches */}
+                  <span aria-hidden className="absolute inset-y-3 left-[30%] -translate-x-1/2 border-l-2 border-dashed border-[#2a1238]/50" />
+
+                  {/* Le corps : nom, phrase, prix, bouton */}
+                  <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-3.5 pl-5 pr-4">
+                    <span className="font-display text-[17px] font-extrabold leading-tight text-white">{info?.name ?? formatTickets(tickets)}</span>
+                    <span className="text-[12.5px] leading-snug text-white/55">{info?.text}</span>
+                    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="min-w-0 flex-1 font-display text-lg font-extrabold tabular-nums text-amber-100">
+                        {formatAriary(tickets * TICKET_PRICE)}
+                      </span>
+                      <span className="rounded-full bg-gradient-to-r from-accent to-brand px-4 py-1.5 text-xs font-extrabold text-white shadow-md shadow-brand/40 transition group-hover:brightness-110 group-focus-visible:ring-2 group-focus-visible:ring-white">
+                        Buy now
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </GlassCard>
 
-      {/* ----- Les abonnements : comparer et choisir ----- */}
-      <GlassCard className="anim-rise" style={delay(220)}>
-        <div className="flex flex-wrap items-center gap-3">
+      {/* ----- Les abonnements : trois cartes ----- */}
+      <section className="anim-rise space-y-3" style={delay(220)} aria-label="Plans">
+        <div className="flex flex-wrap items-center gap-3 px-1">
           <h2 className="min-w-0 flex-1 font-display text-lg font-extrabold text-white">Plans</h2>
-          <div role="radiogroup" aria-label="How you pay" className="flex rounded-full bg-black/25 p-1 ring-1 ring-white/10">
-            {[
-              { value: false, label: "Monthly" },
-              { value: true, label: "1-year plan" },
-            ].map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                role="radio"
-                aria-checked={yearly === option.value}
-                onClick={() => setYearly(option.value)}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                  yearly === option.value ? "bg-gradient-to-r from-accent to-brand text-white shadow" : "text-white/60 hover:text-white"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <YearlyToggle yearly={yearly} onChange={setYearly} />
         </div>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-white/55">
+        <p className="px-1 text-[12.5px] leading-relaxed text-white/55">
           {yearly
             ? "1-year plan: a lower price, paid every month for 12 months."
             : `A plan lasts 30 days. When it ends, you are a Member again with ${WEEKLY_FREE_TICKETS} free tickets every Monday.`}
         </p>
+        <PlanCards mode="shop" yearly={yearly} current={currentPlan} pending={pending} onChoose={(id) => id !== "member" && choose({ kind: id, yearly })} />
+      </section>
+
+      {/* ----- Le tableau pour comparer ----- */}
+      <GlassCard className="anim-rise" style={delay(280)}>
+        <h2 className="font-display text-lg font-extrabold text-white">Compare the plans</h2>
+        <p className="mt-0.5 text-[12.5px] text-white/55">The number next to a line is its price in tickets.</p>
 
         <div role="table" aria-label="Compare the plans" className="mt-4">
           {/* L'en-tête reste visible pendant qu'on fait défiler le tableau */}
           <div
             role="row"
-            className="sticky top-[4.6rem] z-10 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#2a1238]/95 p-1.5 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur-md lg:top-4"
+            className="sticky top-[4.6rem] z-10 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#2a1238]/90 p-1 ring-1 ring-white/[0.08] backdrop-blur-md lg:top-4"
           >
             {COLUMNS.map((column, index) => (
               <div
@@ -195,9 +218,6 @@ export function TicketShop({
                 } ${index === mine ? "ring-2 ring-accent/70" : ""}`}
               >
                 <p className="font-display text-[13px] font-extrabold leading-tight text-white">{column.label}</p>
-                <p className="mt-0.5 text-[11.5px] font-bold tabular-nums text-white/75">
-                  {column.id ? formatAriary(planPrice(column.id, yearly)) : "Free"}
-                </p>
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-300/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-100">
                   <TicketIcon className="size-3" />
                   {column.id ? `${PLANS[column.id].tickets}/30d` : `${WEEKLY_FREE_TICKETS}/week`}
@@ -244,34 +264,10 @@ export function TicketShop({
             </div>
           ))}
 
-          {/* Choisir : sous chaque colonne */}
-          <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/[0.07] pt-3">
-            {COLUMNS.map((column, index) =>
-              column.id === null ? (
-                <span key={column.label} className="flex items-center justify-center text-center text-[11.5px] font-bold text-white/50">
-                  {index === mine ? "Your plan" : "Free"}
-                </span>
-              ) : (
-                <button
-                  key={column.label}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => choose({ kind: column.id, yearly })}
-                  className={`rounded-full px-2 py-2.5 text-[12px] font-bold leading-tight text-white transition hover:brightness-110 disabled:opacity-60 ${
-                    column.id === "pro"
-                      ? "bg-gradient-to-r from-[#f5a524] to-[#e8641c] text-[#2a1238] shadow-lg shadow-amber-900/30"
-                      : "bg-gradient-to-r from-accent to-brand shadow-lg shadow-brand/30"
-                  }`}
-                >
-                  {index === mine ? "Pay next month" : "Choose"}
-                </button>
-              ),
-            )}
-          </div>
         </div>
 
         <p className="mt-4 text-[12px] leading-relaxed text-white/45">
-          The number next to a line is its price in tickets. Plan tickets are used first and end with the week or the 30 days.
+          Plan tickets are used first and end with the week or the 30 days. Bought tickets never expire.
         </p>
       </GlassCard>
 

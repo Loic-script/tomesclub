@@ -37,32 +37,14 @@ export const OCCUPATIONS = [
 export type OccupationKind = (typeof OCCUPATIONS)[number]["kind"];
 
 /**
- * Le type d utilisateur. Tout le monde est "member" au départ :
- * Leader et Teacher sont des demandes que l admin doit valider.
- */
-export const USER_TYPES = [
-  { value: "member", label: "Member", hint: "I practice my English" },
-  { value: "leader", label: "Leader", hint: "I lead a group" },
-  { value: "teacher", label: "Coach", hint: "I teach English" },
-] as const;
-
-export type UserType = (typeof USER_TYPES)[number]["value"];
-
-/**
- * Tous les statuts. Leader et Coach (valeur "teacher" en base) : donnés par l admin, sans abonnement.
- * Class Member (valeur "student") et Pro Member (valeur "pro") viennent d un abonnement de 30 jours
- * (payé, ou donné par l admin) : à la fin, le statut redevient Member (voir src/lib/tickets.ts).
+ * Le rôle donné par l admin (colonne role) : aucun ("member"), Leader, ou Coach (valeur "teacher" en base).
+ * L abonnement (Member / Class Member / Pro Member) est à part : profile.plan (voir src/lib/tickets.ts).
  */
 export const ROLES = [
   { value: "member", label: "Member" },
-  { value: "student", label: "Class Member" },
-  { value: "pro", label: "Pro Member" },
   { value: "leader", label: "Leader" },
   { value: "teacher", label: "Coach" },
 ] as const;
-
-/** Les statuts que l admin choisit à la main (Class / Pro viennent d un abonnement). */
-export const MANUAL_ROLES = ["member", "leader", "teacher"] as const;
 
 export type Role = (typeof ROLES)[number]["value"];
 

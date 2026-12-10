@@ -1,6 +1,5 @@
 "use client";
 
-import { UiHourglass } from "@/components/ui-icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +12,10 @@ import {
   type CSSProperties,
 } from "react";
 import { CountrySelect } from "@/components/country-select";
+import { PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
+import type { PlanChoice } from "@/components/plan-cards";
+import { formatAriary } from "@/lib/lessons-shared";
+import { planPrice, PLANS, type PlanId } from "@/lib/tickets-shared";
 import { authClient } from "@/lib/auth-client";
 import {
   ENGLISH_LEVELS,
@@ -21,7 +24,6 @@ import {
   MAX_PHOTO_BYTES,
   OCCUPATIONS,
   PHOTO_TYPES,
-  USER_TYPES,
   type OccupationKind,
 } from "@/lib/onboarding-options";
 
@@ -42,12 +44,8 @@ export type ProfileFormInitial = {
   languages: string[];
   englishLevel: string;
   interests: string[];
-  /** member | leader | teacher : le type confirmé, ou la demande en attente. */
-  userType: string;
-  /** true = Leader / Teacher pas encore validé par l'admin. */
-  userTypePending: boolean;
-  /** Class / Pro Member (abonnement) : le choix « Member » s'affiche avec ce titre. */
-  memberLabel?: string | null;
+  /** L'abonnement en cours (« Class Member », « Pro Member »), null = Member. */
+  planLabel?: string | null;
   /** L'adresse de la photo déjà enregistrée (mode edit), sinon null. */
   photoUrl: string | null;
 };
@@ -76,7 +74,10 @@ export function ProfileForm({
   action,
   onClose,
   onSaved,
+  payment,
 }: {
+  /** Inscription : les numéros MVola / Orange Money pour payer un abonnement */
+  payment?: { mvola: string | null; orange: string | null; receiver: string | null };
   /** Mode fenêtre (Edit profile) : fermer la fenêtre */
   onClose?: () => void;
   /** Mode fenêtre : appelé quand l'enregistrement a réussi */
@@ -103,10 +104,22 @@ export function ProfileForm({
   const [country, setCountry] = useState(initial.country);
   const [city, setCity] = useState(initial.city);
   const [phone, setPhone] = useState(initial.phone);
-  // Rien de choisi au départ (inscription) : le membre doit choisir.
-  const [userType, setUserType] = useState(initial.userType);
-  // Pendant un abonnement, « Member » s'affiche « Class Member » ou « Pro Member »
-  const memberLabel = initial.memberLabel ?? "Member";
+  // L'abonnement (inscription seulement) : rien de choisi au départ, le membre doit choisir.
+  // Class / Pro : il paie d'abord (fenêtre de paiement) ; il reste Member jusqu'à la vérification de l'admin.
+  const choosesPlan = mode === "onboarding";
+  const [plan, setPlan] = useState<PlanChoice | null>(null);
+  const [draft, setDraft] = useState<PaymentDraft | null>(null);
+  const [paying, setPaying] = useState<PlanId | null>(null);
+
+  function choosePlan(choice: PlanChoice) {
+    setStepError(null);
+    if (choice === "member") {
+      setPlan("member");
+      setDraft(null);
+      return;
+    }
+    setPaying(choice);
+  }
 
   // --- Étape 2 ---
   const [occupations, setOccupations] = useState<OccupationState>(
@@ -143,7 +156,8 @@ export function ProfileForm({
       if (!firstName.trim() || !lastName.trim()) return "Please fill in your first and last name.";
       if (!birthDate) return "Please give your date of birth.";
       if (!country) return "Please choose your country.";
-      if (!userType) return `Please choose who you are: ${memberLabel}, Leader or Coach.`;
+      if (choosesPlan && !plan) return "Please choose your plan: Member, Class Member or Pro Member.";
+      if (choosesPlan && plan !== "member" && !draft) return "Please pay for your plan, or choose Member.";
     }
     // Au moins une occupation cochée (le détail est facultatif)
     if (index === 1 && !OCCUPATIONS.some((occupation) => occupations[occupation.kind].on)) {
@@ -209,7 +223,14 @@ export function ProfileForm({
     formData.set("country", country);
     formData.set("city", city);
     formData.set("phone", phone);
-    formData.set("userType", userType);
+    if (choosesPlan && plan) {
+      formData.set("plan", plan);
+      if (plan !== "member" && draft) {
+        formData.set("payMethod", draft.method);
+        formData.set("payRef", draft.ref);
+        if (draft.proofId) formData.set("payProofId", draft.proofId);
+      }
+    }
     for (const occupation of OCCUPATIONS) {
       const value = occupations[occupation.kind];
       if (!value.on) continue;
@@ -427,31 +448,29 @@ export function ProfileForm({
                 autoComplete="address-level2"
               />
 
-              {/* Le type d'utilisateur : Leader et Teacher doivent être validés par le coach */}
-              <div className="sm:col-span-2">
-                <p className="mb-1.5 block text-xs font-semibold text-zinc-600">
-                  You are *
-                </p>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {USER_TYPES.map((type) => (
-                    <ChoiceCard
-                      key={type.value}
-                      selected={userType === type.value}
-                      onClick={() => setUserType(type.value)}
-                      title={type.value === "member" ? memberLabel : type.label}
-                      hint={type.value === "member" && initial.memberLabel ? "My plan is active" : type.hint}
-                    />
-                  ))}
+              {/* L'abonnement : trois cartes ; Class / Pro ouvrent la fenêtre de paiement */}
+              {choosesPlan && (
+                <div className="sm:col-span-2">
+                  <p className="mb-1.5 block text-xs font-semibold text-zinc-600">You are *</p>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {SIGNUP_PLANS.map((option) => (
+                      <PlanOption
+                        key={option.id}
+                        option={option}
+                        selected={plan === option.id}
+                        paid={plan === option.id && Boolean(draft)}
+                        onClick={() => choosePlan(option.id)}
+                      />
+                    ))}
+                  </div>
+                  {plan && plan !== "member" && draft && (
+                    <p className="anim-dropdown mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
+                      Your payment for {PLANS[plan].label} is ready. It is sent when you finish. You enter as a Member, and
+                      you become a {PLANS[plan].label} when the admin confirms the payment.
+                    </p>
+                  )}
                 </div>
-                {userType !== "member" && (
-                  <p className="anim-dropdown mt-2.5 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
-                    <UiHourglass className="size-4" />
-                    {initial.userTypePending || userType !== initial.userType
-                      ? `The admin will check your request. You stay a ${memberLabel} until it is accepted.`
-                      : "Confirmed by the admin."}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
           )}
 
@@ -706,6 +725,23 @@ export function ProfileForm({
           )}
         </div>
       </div>
+      {paying && (
+        <PaymentDialog
+          eyebrow="Plan"
+          amountLabel={formatAriary(planPrice(paying, false))}
+          intro={`${PLANS[paying].label} · 1 month. The admin checks the payment, then your plan starts.`}
+          mvola={payment?.mvola ?? null}
+          orange={payment?.orange ?? null}
+          receiver={payment?.receiver ?? null}
+          initial={plan === paying ? draft : null}
+          onCancel={() => setPaying(null)}
+          onPaid={(value) => {
+            setPlan(paying);
+            setDraft(value);
+            setPaying(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -740,6 +776,62 @@ function toggleItem(list: string[], value: string): string[] {
   return list.includes(value)
     ? list.filter((item) => item !== value)
     : [...list, value];
+}
+
+/** Les trois choix d'abonnement à l'inscription : le prix et deux lignes (le détail complet est sur la page Tickets). */
+const SIGNUP_PLANS: { id: PlanChoice; title: string; price: string; lines: [string, string] }[] = [
+  { id: "member", title: "Member", price: "Free", lines: ["3 free tickets every Monday", "2 rooms and 1 call a day"] },
+  {
+    id: "class",
+    title: PLANS.class.label,
+    price: `${formatAriary(PLANS.class.monthly)} / month`,
+    lines: [`${PLANS.class.tickets} tickets every 30 days`, "Unlimited calls, courses, coaching"],
+  },
+  {
+    id: "pro",
+    title: PLANS.pro.label,
+    price: `${formatAriary(PLANS.pro.monthly)} / month`,
+    lines: [`${PLANS.pro.tickets} tickets every 30 days`, "All levels, workshops, certificate"],
+  },
+];
+
+function PlanOption({
+  option,
+  selected,
+  paid,
+  onClick,
+}: {
+  option: (typeof SIGNUP_PLANS)[number];
+  selected: boolean;
+  paid: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`group relative flex flex-col rounded-2xl border p-3.5 text-left transition-all duration-200 ${
+        selected
+          ? "border-brand/50 bg-gradient-to-br from-brand/[0.06] to-accent/[0.07] shadow-[0_10px_24px_-14px_rgba(156,11,59,0.6)] ring-2 ring-brand/15"
+          : "border-zinc-200 bg-white shadow-sm hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md"
+      }`}
+    >
+      <span className="flex items-center gap-2">
+        <span className={`min-w-0 flex-1 font-semibold ${selected ? "text-brand" : "text-zinc-900"}`}>{option.title}</span>
+        {paid && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Paid</span>}
+        <span
+          aria-hidden
+          className={`size-4 shrink-0 rounded-full transition ${
+            selected ? "border-[5px] border-brand bg-white" : "ring-1 ring-zinc-300 group-hover:ring-zinc-400"
+          }`}
+        />
+      </span>
+      <span className="mt-0.5 text-sm font-bold text-accent">{option.price}</span>
+      <span className="mt-1 text-xs leading-snug text-zinc-500">{option.lines[0]}</span>
+      <span className="text-xs leading-snug text-zinc-500">{option.lines[1]}</span>
+    </button>
+  );
 }
 
 /** Une carte de choix : titre, petite phrase, rond de sélection (et barres de niveau). */

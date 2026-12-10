@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { CountrySelect } from "@/components/country-select";
 import type { ProfileFormInitial } from "@/components/profile-form";
@@ -10,7 +11,6 @@ import {
   MAX_PHOTO_BYTES,
   OCCUPATIONS,
   PHOTO_TYPES,
-  USER_TYPES,
 } from "@/lib/onboarding-options";
 import { saveProfileInline } from "./edit/actions";
 
@@ -28,7 +28,6 @@ export function EditProfileCard({
 }) {
   const [firstName, setFirstName] = useState(initial.firstName);
   const [lastName, setLastName] = useState(initial.lastName);
-  const [userType, setUserType] = useState(initial.userType || "member");
   const [englishLevel, setEnglishLevel] = useState(initial.englishLevel);
   const [phone, setPhone] = useState(initial.phone);
   const [birthDate, setBirthDate] = useState(initial.birthDate);
@@ -61,7 +60,6 @@ export function EditProfileCard({
     if (!firstName.trim() || !lastName.trim()) return setError("Please write your first and last name.");
     if (!birthDate) return setError("Please give your date of birth.");
     if (!country) return setError("Please choose your country.");
-    if (!userType) return setError("Please choose who you are.");
     if (Object.keys(occupations).length === 0) return setError("Please choose at least one occupation (Does).");
     if (languages.length === 0) return setError("Please add at least one language you speak.");
     if (!englishLevel) return setError("Please choose your English level.");
@@ -74,7 +72,6 @@ export function EditProfileCard({
     data.set("country", country);
     data.set("city", city);
     data.set("phone", phone);
-    data.set("userType", userType);
     for (const [kind, detail] of Object.entries(occupations)) {
       data.append("occupations", kind);
       data.set(`occupationDetail_${kind}`, detail);
@@ -169,16 +166,14 @@ export function EditProfileCard({
             />
           </div>
 
-          <div className="flex justify-center gap-1" role="radiogroup" aria-label="You are">
-            {USER_TYPES.map((type) => (
-              <Pill key={type.value} on={userType === type.value} tone="navy" onClick={() => setUserType(type.value)}>
-                {type.label}
-              </Pill>
-            ))}
-          </div>
-          {userType !== "member" && userType !== initial.userType && (
-            <p className="text-[11px] text-amber-600">The admin will check this request.</p>
-          )}
+          {/* L'abonnement se change sur la page Tickets ; Leader / Coach : seulement l'admin */}
+          <Link
+            href="/tickets"
+            className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white transition hover:bg-brand"
+          >
+            {initial.planLabel ?? "Member"}
+            <span className="font-semibold text-white/60">· Change plan</span>
+          </Link>
 
           <div className="flex flex-wrap justify-center gap-1" role="radiogroup" aria-label="English level">
             {ENGLISH_LEVELS.map((level) => (

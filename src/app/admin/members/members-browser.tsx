@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
 import { ArrowIcon, SearchIcon, UsersIcon } from "../admin-icons";
 import { DeleteMemberButton } from "./delete-member-button";
-import { ROLE_META, RoleIcon, RoleStatus, roleOf } from "./role-status";
+import { PlanChip, ROLE_META, RoleIcon, RoleStatus, roleOf } from "./role-status";
 
 export type AdminMemberRow = {
   id: string;
@@ -15,8 +15,10 @@ export type AdminMemberRow = {
   level: string | null;
   place: string | null;
   completed: boolean;
-  /** member | student | leader | teacher */
+  /** Rôle donné par l'admin : member (aucun) | leader | teacher */
   role: string;
+  /** Abonnement en cours (null = Member) */
+  plan: "class" | "pro" | null;
   /** Demande en attente : leader | teacher */
   roleRequest: string | null;
   hasPhoto: boolean;
@@ -29,7 +31,7 @@ const FILTERS = [
   { key: "online", label: "Online" },
   { key: "waiting", label: "Waiting" },
   { key: "member", label: "Members" },
-  { key: "student", label: "Class Members" },
+  { key: "class", label: "Class Members" },
   { key: "pro", label: "Pro Members" },
   { key: "leader", label: "Leaders" },
   { key: "teacher", label: "Coaches" },
@@ -45,7 +47,9 @@ function simplify(text: string): string {
 function matchesFilter(member: AdminMemberRow, filter: FilterKey): boolean {
   if (filter === "online") return member.online;
   if (filter === "waiting") return Boolean(member.roleRequest);
-  if (filter === "member" || filter === "student" || filter === "pro" || filter === "leader" || filter === "teacher") return roleOf(member.role) === filter;
+  if (filter === "member") return member.plan === null;
+  if (filter === "class" || filter === "pro") return member.plan === filter;
+  if (filter === "leader" || filter === "teacher") return roleOf(member.role) === filter;
   if (filter === "pending") return !member.completed;
   return true;
 }
@@ -130,7 +134,7 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
                 }`}
               >
                 {option.key === "online" && <span aria-hidden className="size-1.5 rounded-full bg-emerald-300" />}
-                {(option.key === "member" || option.key === "student" || option.key === "pro" || option.key === "leader" || option.key === "teacher") && (
+                {(option.key === "member" || option.key === "class" || option.key === "pro" || option.key === "leader" || option.key === "teacher") && (
                   <RoleIcon role={option.key} className="size-3.5 opacity-80" />
                 )}
                 {option.label}
@@ -164,6 +168,8 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
           <ul className="divide-y divide-white/[0.06]">
             {shown.map((member, index) => {
               const role = roleOf(member.role);
+              // La couleur : le rôle Leader / Coach d'abord, sinon l'abonnement
+              const tone = role !== "member" ? role : (member.plan ?? "member");
               return (
                 <li
                   key={member.id}
@@ -171,14 +177,14 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
                   className={`anim-rise group relative px-4 py-4 transition-colors duration-200 hover:bg-white/[0.045] sm:px-5 xl:grid xl:items-center xl:gap-4 ${COLUMNS}`}
                 >
                   {/* Un trait de couleur à gauche au survol (couleur du statut) */}
-                  <span aria-hidden className={`absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-gradient-to-b opacity-0 transition-opacity duration-200 group-hover:opacity-100 ${ROLE_META[role].ring}`} />
+                  <span aria-hidden className={`absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-gradient-to-b opacity-0 transition-opacity duration-200 group-hover:opacity-100 ${ROLE_META[tone].ring}`} />
 
                   {/* Le membre + les boutons (sur téléphone, les boutons restent sur la même ligne) */}
                   <div className="flex min-w-0 items-center gap-3 xl:contents">
                     <Link href={`/admin/members/${member.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="relative shrink-0">
                         {/* L'anneau de la photo prend la couleur du statut */}
-                        <span className={`block rounded-full bg-gradient-to-br p-[2px] ${ROLE_META[role].ring}`}>
+                        <span className={`block rounded-full bg-gradient-to-br p-[2px] ${ROLE_META[tone].ring}`}>
                           <span className="block rounded-full bg-[#2a1238] p-[2px]">
                             <MemberAvatar userId={member.id} name={member.name} hasPhoto={member.hasPhoto} size="size-10" />
                           </span>
@@ -210,7 +216,10 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
                       <span className="mt-0.5 block pl-5 text-[11px] text-white/35">Joined {member.joined}</span>
                     </span>
                     <span className="hidden min-w-0 xl:block">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                      <PlanChip plan={member.plan} />
                       <RoleStatus userId={member.id} role={member.role} roleRequest={member.roleRequest} completed={member.completed} />
+                    </span>
                     </span>
 
                     <span className="flex shrink-0 items-center justify-end gap-2 xl:w-24">
@@ -227,6 +236,7 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
 
                   {/* Téléphone et tablette : les détails sous le nom */}
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 pl-[3.25rem] text-[11px] xl:hidden">
+                    <PlanChip plan={member.plan} />
                     <RoleStatus userId={member.id} role={member.role} roleRequest={member.roleRequest} completed={member.completed} />
                     {member.level && <LevelChip level={member.level} />}
                     {member.place && (

@@ -11,7 +11,7 @@ import { SideCalendar } from "@/components/side-calendar";
 import { SideCalendarWithEvents } from "@/components/side-calendar-events";
 import { SideMembers, SideMembersFallback } from "@/components/side-members";
 import { SideTickets } from "@/components/side-tickets";
-import { userTypeLabel } from "@/lib/onboarding-options";
+import { titleText } from "@/lib/member-status";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { getWallet } from "@/lib/tickets";
@@ -109,7 +109,7 @@ async function SideTicketsForMe() {
     prisma.profile.findUnique({ where: { userId: user.id }, select: { role: true } }),
   ]);
   if (!wallet) return null;
-  return <SideTickets initial={wallet.total} title={userTypeLabel(profile?.role)} className="anim-rise" />;
+  return <SideTickets initial={wallet.total} title={titleText(profile?.role, wallet.planId)} className="anim-rise" />;
 }
 
 /** La barre du bas, avec les étapes du guide (le « ? » du menu « + »). */

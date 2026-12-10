@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { markAdminTabRead } from "@/lib/admin-notifications";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
+import { activePlan } from "@/lib/tickets-shared";
 import { ENGLISH_LEVELS } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
 import { AdminHeader } from "../admin-ui";
@@ -41,11 +42,14 @@ async function loadMembers(): Promise<AdminMemberRow[]> {
           lastSeenAt: true,
           role: true,
           roleRequest: true,
+          plan: true,
+          ticketsPlanUntil: true,
         },
       },
     },
   });
-  const now = Date.now();
+  const today = new Date();
+  const now = today.getTime();
   const joined = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
   return members.map((member) => {
@@ -60,6 +64,7 @@ async function loadMembers(): Promise<AdminMemberRow[]> {
       completed: Boolean(profile?.completedAt),
       role: profile?.role ?? "member",
       roleRequest: profile?.roleRequest ?? null,
+      plan: activePlan(profile?.plan, profile?.ticketsPlanUntil, today),
       hasPhoto: Boolean(profile?.photoType),
       online: Boolean(profile?.lastSeenAt && now - profile.lastSeenAt.getTime() < ONLINE_MS),
       joined: joined.format(member.createdAt),

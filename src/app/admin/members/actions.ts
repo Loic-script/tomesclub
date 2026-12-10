@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { isRole, MANUAL_ROLES } from "@/lib/onboarding-options";
+import { isRole } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
 import { giveSubscription, giveTickets } from "@/lib/tickets";
 import { isPlanId } from "@/lib/tickets-shared";
@@ -35,10 +35,10 @@ export async function refuseRoleAction(userId: string): Promise<void> {
   refresh();
 }
 
-/** Choisit le statut d'un utilisateur : Member, Leader ou Coach — admin seulement (Class / Pro = un abonnement). */
+/** Choisit le rôle d'un utilisateur : aucun, Leader ou Coach — admin seulement (Class / Pro = un abonnement). */
 export async function setRoleAction(userId: string, role: string): Promise<void> {
   await requireAdmin();
-  if (!isRole(role) || !(MANUAL_ROLES as readonly string[]).includes(role)) return;
+  if (!isRole(role)) return;
   await setRole(String(userId), role);
   refresh();
 }

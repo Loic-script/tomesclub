@@ -6,7 +6,10 @@ import { FollowIcon, FollowStat } from "@/components/follow-stat";
 import { MemberAvatar } from "@/components/member-avatar";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { listFollowPeople } from "@/lib/follows";
-import { OCCUPATIONS, userTypeLabel } from "@/lib/onboarding-options";
+import { OCCUPATIONS } from "@/lib/onboarding-options";
+import { planLabel, staffLabel } from "@/lib/member-status";
+import { getWallet } from "@/lib/tickets";
+import { TicketChip } from "@/components/ticket-icon";
 import { getFullProfile, getProfileFormInitial } from "@/lib/profile";
 import { requireMember } from "@/lib/session";
 import { memberBadge } from "@/lib/member-badges";
@@ -27,12 +30,13 @@ export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
 
 async function ProfileHome({ searchParams }: { searchParams: PageProps<"/profile">["searchParams"] }) {
   const user = await requireMember();
-  const [profile, formInitial, params, follows, badge] = await Promise.all([
+  const [profile, formInitial, params, follows, badge, wallet] = await Promise.all([
     getFullProfile(user.id),
     getProfileFormInitial(user.id),
     searchParams,
     listFollowPeople(user.id),
     memberBadge(user.id),
+    getWallet(user.id),
   ]);
   if (!profile) return null; // impossible en pratique : requireMember vérifie déjà
 
@@ -127,20 +131,17 @@ async function ProfileHome({ searchParams }: { searchParams: PageProps<"/profile
               <h2 className="break-words font-display text-xl font-bold leading-tight text-navy sm:text-2xl">
                 {profile.firstName} {profile.lastName}
               </h2>
-              {/* Mon statut dans un hexagone doré ; à côté, mon niveau */}
+              {/* Mes statuts (abonnement, et Leader / Coach) en hexagones dorés ; à côté, mon niveau et mes tickets */}
               <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
-                <StatusHex title="Status">{userTypeLabel(profile.role)}</StatusHex>
+                <StatusHex title="Plan">{planLabel(badge?.plan)}</StatusHex>
+                {staffLabel(profile.role) && <StatusHex title="Role">{staffLabel(profile.role)}</StatusHex>}
                 {badge?.level && (
                   <span title="English level" className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-white shadow-sm">
                     {badge.level}
                   </span>
                 )}
+                {wallet && <TicketChip count={wallet.total} />}
               </div>
-              {profile.roleRequest && (
-                <p className="mt-1.5 text-[11px] font-medium text-amber-600">
-                  {userTypeLabel(profile.roleRequest)} request: waiting for the admin
-                </p>
-              )}
             </div>
 
             {/* Les infos, en lignes de badge */}

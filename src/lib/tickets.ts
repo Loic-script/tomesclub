@@ -45,9 +45,9 @@ function nextMgMonday(now = new Date()): Date {
   return new Date(startOfMgDay(now).getTime() + days * DAY_MS);
 }
 
-const WALLET_SELECT = { ticketsBought: true, ticketsPlan: true, ticketsPlanUntil: true, plan: true, role: true } as const;
+const WALLET_SELECT = { ticketsBought: true, ticketsPlan: true, ticketsPlanUntil: true, plan: true } as const;
 
-type WalletRow = { ticketsBought: number; ticketsPlan: number; ticketsPlanUntil: Date | null; plan: string | null; role: string };
+type WalletRow = { ticketsBought: number; ticketsPlan: number; ticketsPlanUntil: Date | null; plan: string | null };
 
 const toWallet = (row: WalletRow): Wallet => ({
   bought: row.ticketsBought,
@@ -76,14 +76,8 @@ async function renewPlanTickets(userId: string, row: WalletRow, now: Date): Prom
   const plan = sub && isPlanId(sub.plan) ? sub.plan : null;
   const ended = !plan && isPlanId(row.plan);
   const data = plan
-    ? { plan, ticketsPlan: PLANS[plan].tickets, ticketsPlanUntil: sub!.endsAt, role: PLANS[plan].role }
-    : {
-        plan: null,
-        ticketsPlan: WEEKLY_FREE_TICKETS,
-        ticketsPlanUntil: nextMgMonday(now),
-        // L'abonnement est fini : le titre redevient Member (seulement s'il vient de l'abonnement)
-        ...(ended && (row.role === "student" || row.role === "pro") ? { role: "member" } : {}),
-      };
+    ? { plan, ticketsPlan: PLANS[plan].tickets, ticketsPlanUntil: sub!.endsAt }
+    : { plan: null, ticketsPlan: WEEKLY_FREE_TICKETS, ticketsPlanUntil: nextMgMonday(now) };
   // Seulement si personne ne l'a déjà fait entre-temps (deux pages ouvertes en même temps)
   const { count } = await prisma.profile.updateMany({
     where: { userId, ticketsPlanUntil: row.ticketsPlanUntil },
@@ -105,7 +99,7 @@ async function renewPlanTickets(userId: string, row: WalletRow, now: Date): Prom
       { always: true },
     );
   }
-  return toWallet({ ...row, ...data, role: data.role ?? row.role });
+  return toWallet({ ...row, ...data });
 }
 
 /**

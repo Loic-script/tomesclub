@@ -31,3 +31,19 @@ export const stubNotches = (x: string, radius = 11): CSSProperties => notches(`$
 
 /** Les encoches à gauche et à droite (petits tickets des packs). */
 export const sideNotches = (radius = 8): CSSProperties => notches("0 50%", "100% 50%", radius);
+
+/** Les encoches à gauche et à droite, à une hauteur précise (y en pixels) : la ligne de découpe d'une carte. */
+export const edgeNotches = (y: number, radius = 10): CSSProperties => notches(`0 ${y}px`, `100% ${y}px`, radius);
+
+/** Le nombre de tickets d'un membre, en petite pastille dorée (profils : tout le monde le voit). */
+export function TicketChip({ count }: { count: number }) {
+  return (
+    <span
+      title="Tickets"
+      className="inline-flex items-center gap-1 rounded-full bg-[linear-gradient(135deg,#ffdc78,#f5a524)] px-3 py-0.5 text-xs font-extrabold tabular-nums text-[#2a1238] shadow-sm"
+    >
+      <TicketIcon className="size-3.5" />
+      {count} {count === 1 ? "ticket" : "tickets"}
+    </span>
+  );
+}

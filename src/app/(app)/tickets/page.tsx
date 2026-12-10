@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { delay, GlassCard, PageHeader } from "@/components/app-ui";
 import { stubNotches, TicketIcon } from "@/components/ticket-icon";
 import { formatAriary } from "@/lib/lessons-shared";
-import { userTypeLabel } from "@/lib/onboarding-options";
+import { titleText } from "@/lib/member-status";
 import { prisma } from "@/lib/prisma";
 import { privateRoomPayment } from "@/lib/private-room-payment";
 import { requireMember } from "@/lib/session";
@@ -82,7 +82,7 @@ async function Tickets() {
             {/* Le talon : mon titre */}
             <div className="relative flex w-[32%] flex-col items-center justify-center gap-1 px-2 text-center">
               <TicketIcon className="size-6 opacity-75" />
-              <p className="font-display text-[15px] font-extrabold leading-tight">{userTypeLabel(profile?.role)}</p>
+              <p className="font-display text-[15px] font-extrabold leading-tight">{titleText(profile?.role, planId)}</p>
               <p className="font-mono text-[9.5px] font-bold uppercase leading-snug tracking-wider opacity-65">
                 {planId ? `Until ${shortDate(wallet?.planUntil ?? null)}` : `${WEEKLY_FREE_TICKETS} free each Monday`}
               </p>

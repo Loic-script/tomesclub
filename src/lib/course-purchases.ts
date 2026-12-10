@@ -5,7 +5,6 @@ import { notifyMembers } from "@/lib/notifications";
 import { isOwnProof } from "@/lib/payment-proofs";
 import { asPayMethod, PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
-import { becomeClassMember } from "@/lib/user-roles";
 
 // L'achat des modules premium d'un niveau : le membre paie par MVola (référence et/ou capture),
 // l'admin vérifie dans « Payments », puis confirme ou refuse. Confirmé = tout le niveau est ouvert.
@@ -121,8 +120,6 @@ export async function decideCoursePurchase(id: string, paid: boolean): Promise<v
   const status = paid ? "paid" : "refused";
   if (row.status === status) return;
   await prisma.coursePurchase.update({ where: { id }, data: { status, decidedAt: new Date() } });
-  // Paiement d'une leçon confirmé : le Member devient Class Member
-  if (paid) await becomeClassMember(row.userId);
   const pack = findPack(row.pack);
   const name = pack ? `${pack.label} ${pack.name}` : row.pack;
   await notifyMembers(

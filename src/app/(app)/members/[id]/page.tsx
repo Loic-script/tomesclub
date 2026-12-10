@@ -10,7 +10,10 @@ import { listFollowPeople } from "@/lib/follows";
 import { MemberAvatar } from "@/components/member-avatar";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { getPublicMemberProfile } from "@/lib/members";
-import { ENGLISH_LEVELS, OCCUPATIONS, userTypeLabel } from "@/lib/onboarding-options";
+import { ENGLISH_LEVELS, OCCUPATIONS } from "@/lib/onboarding-options";
+import { planLabel, staffLabel } from "@/lib/member-status";
+import { getWallet } from "@/lib/tickets";
+import { TicketChip } from "@/components/ticket-icon";
 import { requireMember } from "@/lib/session";
 import { memberBadge } from "@/lib/member-badges";
 import { StatusHex } from "@/components/status-hex";
@@ -44,7 +47,12 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const [member, follows, badge] = await Promise.all([getPublicMemberProfile(id, me.id), listFollowPeople(id), memberBadge(id)]);
+  const [member, follows, badge, wallet] = await Promise.all([
+    getPublicMemberProfile(id, me.id),
+    listFollowPeople(id),
+    memberBadge(id),
+    getWallet(id),
+  ]);
   if (!member) notFound();
 
   const level = ENGLISH_LEVELS.find((entry) => entry.value === member.englishLevel)?.label;
@@ -108,15 +116,17 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
             </p>
           )}
 
-          {/* Son statut dans un hexagone doré ; à côté, son niveau */}
+          {/* Ses statuts (abonnement, et Leader / Coach) en hexagones dorés ; à côté, son niveau et ses tickets */}
           {badge && (
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-              <StatusHex title="Status">{userTypeLabel(badge.role)}</StatusHex>
+              <StatusHex title="Plan">{planLabel(badge.plan)}</StatusHex>
+              {staffLabel(badge.role) && <StatusHex title="Role">{staffLabel(badge.role)}</StatusHex>}
               {badge.level && (
                 <span title="English level" className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-white shadow-sm">
                   {badge.level}
                 </span>
               )}
+              {wallet && <TicketChip count={wallet.total} />}
             </div>
           )}
 

@@ -5,11 +5,12 @@ import {
   MAX_PHOTO_BYTES,
   OCCUPATIONS,
   PHOTO_TYPES,
-  USER_TYPES,
-  userTypeLabel,
 } from "@/lib/onboarding-options";
 import { notifyAdmin } from "@/lib/admin-notifications";
+import { asPayMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
+import { activePlan, isPlanId, PLANS } from "@/lib/tickets-shared";
+import { createTicketOrder } from "@/lib/tickets";
 
 // Lire et enregistrer la fiche d'un membre (côté serveur).
 
@@ -41,6 +42,8 @@ export function getFullProfile(userId: string) {
       updatedAt: true,
       role: true,
       roleRequest: true,
+      plan: true,
+      ticketsPlanUntil: true,
     },
   });
 }
@@ -101,9 +104,10 @@ export async function saveProfileFromForm(
   if (languages.length === 0) return "Please add at least one language you speak.";
   const interests = cleanList(formData.getAll("interests"));
 
-  // --- Type d'utilisateur (Leader / Teacher = demande à valider par l'admin) ---
-  const userType = String(formData.get("userType") ?? "");
-  if (!USER_TYPES.some((type) => type.value === userType)) return "Please choose a valid user type.";
+  // --- L'abonnement choisi à l'inscription (champ absent = rien à acheter) ---
+  // Class / Pro : le paiement part à l'admin ; le membre reste Member jusqu'à la vérification.
+  const plan = String(formData.get("plan") ?? "member");
+  if (plan !== "member" && !isPlanId(plan)) return "Please choose a valid plan.";
 
   // --- Photo (facultative ; si absente, on garde l'ancienne) ---
   let photo: Uint8Array<ArrayBuffer> | null = null;
@@ -134,31 +138,29 @@ export async function saveProfileFromForm(
   // Première fiche terminée = nouveau membre : on prévient l'admin (après l'écriture).
   const before = await prisma.profile.findUnique({
     where: { userId },
-    select: { completedAt: true, role: true, roleRequest: true },
+    select: { completedAt: true },
   });
 
-  // Le type : "member" est immédiat. Leader / Teacher restent en attente jusqu'à la validation.
-  // Un Class / Pro Member qui choisit "Member" garde son statut (il vient de son abonnement).
-  const currentRole = before?.role ?? "member";
-  const roleRequest = userType === "member" || userType === currentRole ? null : userType;
-  const memberRole = currentRole === "student" || currentRole === "pro" ? currentRole : "member";
-  const roleData = userType === "member" ? { role: memberRole, roleRequest } : { roleRequest };
-  const newRequest = roleRequest !== null && roleRequest !== before?.roleRequest;
+  // Le paiement d'abord : s'il manque la référence, rien n'est enregistré et le membre corrige.
+  if (isPlanId(plan)) {
+    const orderError = await createTicketOrder(
+      { id: userId, name: `${firstName} ${lastName}` },
+      { kind: plan, yearly: formData.get("yearly") === "1" },
+      {
+        method: asPayMethod(String(formData.get("payMethod") ?? "")),
+        ref: String(formData.get("payRef") ?? ""),
+        proofId: formData.get("payProofId") ? String(formData.get("payProofId")) : null,
+      },
+    );
+    if (orderError) return orderError;
+  }
 
+  // Le rôle Leader / Coach et l'abonnement ne changent pas ici (admin et paiements seulement).
   await prisma.profile.upsert({
     where: { userId },
-    create: { userId, ...data, ...roleData },
-    update: { ...data, ...roleData },
+    create: { userId, ...data },
+    update: data,
   });
-
-  if (newRequest) {
-    await notifyAdmin({
-      kind: "role",
-      title: `${firstName} ${lastName} asks to be a ${userTypeLabel(userType)}`,
-      body: "Open the profile to accept or refuse.",
-      link: `/admin/members/${userId}`,
-    });
-  }
 
   if (!before?.completedAt) {
     await notifyAdmin({
@@ -194,10 +196,10 @@ export async function getProfileFormInitial(userId: string): Promise<ProfileForm
     languages: profile.languages,
     englishLevel: profile.englishLevel ?? "",
     interests: profile.interests,
-    // Class / Pro Member (valeur "member" du formulaire) : le choix s'affiche « Class Member » ou « Pro Member »
-    userType: profile.roleRequest ?? (profile.role === "student" || profile.role === "pro" ? "member" : profile.role),
-    userTypePending: Boolean(profile.roleRequest),
-    memberLabel: profile.role === "student" ? "Class Member" : profile.role === "pro" ? "Pro Member" : null,
+    planLabel: (() => {
+      const plan = activePlan(profile.plan, profile.ticketsPlanUntil);
+      return plan ? PLANS[plan].label : null;
+    })(),
     photoUrl: profile.photoType ? `/api/profile/photo/${userId}?v=${profile.updatedAt.getTime()}` : null,
   };
 }
