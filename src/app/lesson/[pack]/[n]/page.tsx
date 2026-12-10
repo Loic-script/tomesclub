@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { canOpenModule } from "@/lib/course-purchases";
 import { loadLessonHtml } from "@/lib/lessons";
-import { findPack, isFreeModule } from "@/lib/lessons-shared";
+import { findPack } from "@/lib/lessons-shared";
 import { latestPlacement } from "@/lib/placement";
 import { requireMember } from "@/lib/session";
 import { COURSE_OPEN } from "@/lib/course-access";
@@ -45,7 +45,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
   const prev = pack.modules[index - 1] ?? null;
   const next = pack.modules[index + 1] ?? null;
   // Le module suivant est-il ouvert pour ce membre ?
-  const nextOpen = next ? isFreeModule(next.n) || (await canOpenModule(user.id, pack.id, next.n)) : false;
+  const nextOpen = next ? await canOpenModule(user.id, pack.id, next.n) : false;
 
   return (
     <>

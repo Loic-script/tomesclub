@@ -1,10 +1,12 @@
 import "server-only";
 import { notifyAdmin } from "@/lib/admin-notifications";
-import { findPack, formatAriary, isFreeModule, LESSON_PACKS, type PackId, type PackStatus } from "@/lib/lessons-shared";
+import { findPack, formatAriary, isFreeModule, LESSON_PACKS, packsForPlan, type PackId, type PackStatus } from "@/lib/lessons-shared";
 import { notifyMembers } from "@/lib/notifications";
 import { isOwnProof } from "@/lib/payment-proofs";
 import { asPayMethod, PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
+import { latestPlacement } from "@/lib/placement";
 import { prisma } from "@/lib/prisma";
+import { getWallet } from "@/lib/tickets";
 
 // L'achat des modules premium d'un niveau : le membre paie par MVola (référence et/ou capture),
 // l'admin vérifie dans « Payments », puis confirme ou refuse. Confirmé = tout le niveau est ouvert.
@@ -26,14 +28,25 @@ export async function packStatuses(userId: string): Promise<Record<PackId, PackS
   return out;
 }
 
-/** Le membre peut-il ouvrir ce module ? (gratuit, ou niveau payé et confirmé) */
+/** Les niveaux que son abonnement ouvre (voir packsForPlan). */
+export async function allowedPacks(userId: string): Promise<PackId[]> {
+  const [wallet, test] = await Promise.all([getWallet(userId), latestPlacement(userId)]);
+  return packsForPlan(wallet?.planId ?? null, test?.level ?? "");
+}
+
+/**
+ * Le membre peut-il ouvrir ce module ?
+ * Niveau payé et confirmé : tout est ouvert. Sinon il faut que l'abonnement ouvre ce niveau,
+ * et seuls les modules gratuits sont ouverts.
+ */
 export async function canOpenModule(userId: string, packId: string, n: number): Promise<boolean> {
-  if (isFreeModule(n)) return true;
   const paid = await prisma.coursePurchase.findFirst({
     where: { userId, pack: packId, status: "paid" },
     select: { id: true },
   });
-  return Boolean(paid);
+  if (paid) return true;
+  if (!isFreeModule(n)) return false;
+  return (await allowedPacks(userId)).includes(packId as PackId);
 }
 
 /** Le membre envoie son paiement pour un niveau. Rend un message d'erreur, ou null si c'est bon. */
@@ -47,6 +60,9 @@ export async function requestCoursePurchase(
   const ref = payment.ref.trim().slice(0, 60);
   const proofId = payment.proofId && (await isOwnProof(payment.proofId, user.id)) ? payment.proofId : null;
   if (ref.length < 4 && !proofId) return "Give the payment reference or a screenshot of the payment.";
+  if (!(await allowedPacks(user.id)).includes(pack.id)) {
+    return "Your plan does not open this level. Class Member opens your level and the next, Pro Member opens all levels.";
+  }
 
   const open = await prisma.coursePurchase.findFirst({
     where: { userId: user.id, pack: pack.id, status: { in: ["pending", "paid"] } },

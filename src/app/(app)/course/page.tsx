@@ -7,7 +7,7 @@ import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, generalModule, weakSections } from "@/lib/placement-shared";
 import { requireMember } from "@/lib/session";
 import { COURSE_OPEN } from "@/lib/course-access";
-import { packStatuses } from "@/lib/course-purchases";
+import { allowedPacks, packStatuses } from "@/lib/course-purchases";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
 import { privateRoomPayment } from "@/lib/private-room-payment";
 import { LessonsSection } from "./lessons-section";
@@ -34,7 +34,7 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
   if (!test) redirect("/level-test");
 
   // Les leçons : où en est chaque niveau, le numéro MVola de l'admin, le niveau ouvert au départ
-  const [statuses, params] = await Promise.all([packStatuses(user.id), searchParams]);
+  const [statuses, params, allowed] = await Promise.all([packStatuses(user.id), searchParams, allowedPacks(user.id)]);
   const payment = privateRoomPayment();
   const asked = typeof params.pack === "string" ? findPack(params.pack) : null;
   const mine = findPack(test.level);
@@ -101,6 +101,7 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
         <LessonsSection
           packs={LESSON_PACKS}
           statuses={statuses}
+          allowed={allowed}
           myLevel={test.level}
           initialPack={initialPack}
           mvola={payment.mvola}

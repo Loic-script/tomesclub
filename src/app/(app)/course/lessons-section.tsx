@@ -25,6 +25,7 @@ const rise = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 export function LessonsSection({
   packs,
   statuses,
+  allowed,
   myLevel,
   initialPack,
   mvola,
@@ -33,6 +34,8 @@ export function LessonsSection({
 }: {
   packs: LessonPack[];
   statuses: Record<PackId, PackStatus>;
+  /** Les niveaux que l'abonnement ouvre (un niveau payé reste ouvert) */
+  allowed: PackId[];
   /** Le niveau du membre (son test) */
   myLevel: string;
   initialPack: PackId;
@@ -51,7 +54,13 @@ export function LessonsSection({
   const unlocked = status === "paid";
   const modules = pack.modules;
   const current: LessonModule | undefined = modules[focus];
-  const isOpen = (m: LessonModule) => isFreeModule(m.n) || unlocked;
+  // Le niveau est fermé par l'abonnement (Member : tous ; Class : sauf son niveau et le suivant)
+  const planLocked = !unlocked && !allowed.includes(pack.id);
+  const isOpen = (m: LessonModule) => unlocked || (!planLocked && isFreeModule(m.n));
+  const planMessage =
+    allowed.length === 0
+      ? "Courses are for Class Member and Pro Member."
+      : "Class Member opens your level and the next. Pro Member opens all levels.";
 
   function choosePack(id: PackId) {
     setSelected(id);
@@ -119,7 +128,12 @@ export function LessonsSection({
                   <CheckIcon className="size-2.5" />
                 </span>
               )}
-              {p.id === myLevel && st !== "paid" && (
+              {st !== "paid" && !allowed.includes(p.id) && (
+                <span aria-label="Locked by your plan" className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-[#1a0f2e] text-white/70 ring-1 ring-white/25">
+                  <LockIcon className="size-2.5" />
+                </span>
+              )}
+              {p.id === myLevel && st !== "paid" && allowed.includes(p.id) && (
                 <span aria-label="Your level" className="absolute -right-1 -top-1 size-3 rounded-full bg-accent ring-2 ring-[#1a0f2e]" />
               )}
             </button>
@@ -191,7 +205,7 @@ export function LessonsSection({
                     role="option"
                     aria-selected={center}
                     aria-label={center ? `${m.title}: premium, locked` : `Module ${m.n}: ${m.title}`}
-                    onClick={() => (center ? status !== "pending" && setPaying(true) : setFocus(i))}
+                    onClick={() => (center ? status !== "pending" && !planLocked && setPaying(true) : setFocus(i))}
                     className={cls}
                     style={style}
                   >
@@ -247,6 +261,14 @@ export function LessonsSection({
                   Start lesson
                   <StartHint />
                 </Link>
+              ) : planLocked ? (
+                <Link
+                  href="/tickets"
+                  className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-6 py-2.5 font-display text-[14px] font-extrabold uppercase tracking-[0.12em] text-[#2a0a1c] shadow-[0_14px_28px_-12px_rgba(233,196,106,0.8)] transition duration-300 hover:-translate-y-0.5"
+                >
+                  <LockIcon className="size-4" />
+                  See the plans
+                </Link>
               ) : status === "pending" ? (
                 <p className="flex items-center gap-2 py-2 text-[13px] font-bold uppercase tracking-[0.14em] text-accent">
                   <HourglassIcon className="size-4" />
@@ -263,7 +285,8 @@ export function LessonsSection({
                   {pending ? "Sending..." : `Unlock ${pack.label} · ${formatAriary(pack.price)}`}
                 </button>
               )}
-              {!unlocked && status !== "pending" && (
+              {planLocked && <p className="text-center text-[11.5px] text-white/50">{planMessage}</p>}
+              {!unlocked && !planLocked && status !== "pending" && (
                 <p className="text-center text-[11.5px] text-white/50">
                   {status === "refused" ? "Your last payment was not confirmed. " : ""}
                   Modules 1–{FREE_MODULES} free · one payment opens modules {FREE_MODULES + 1}–{modules.length}
@@ -277,7 +300,7 @@ export function LessonsSection({
                 <Mascot className="-mt-10 size-20 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]" />
                 <div className="min-w-0 pb-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e9c46a]">
-                    Module {current.n} · {isFreeModule(current.n) ? "Free" : unlocked ? "Premium" : "Premium, locked"}
+                    Module {current.n} · {planLocked ? "Locked by your plan" : isFreeModule(current.n) ? "Free" : unlocked ? "Premium" : "Premium, locked"}
                   </p>
                   <p key={`${pack.id}-${current.n}`} className="game-type text-[14px] font-semibold leading-snug text-[#f6e7b8]">
                     {current.summary ?? current.title}
@@ -309,7 +332,7 @@ export function LessonsSection({
                   <span aria-hidden className="game-stars pointer-events-none absolute inset-0 -z-10 opacity-50" />
                   <span className="flex items-center justify-between gap-2">
                     <HexNumber n={m.n} open={open} />
-                    {isFreeModule(m.n) ? (
+                    {isFreeModule(m.n) && !planLocked ? (
                       <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Free</span>
                     ) : open ? (
                       <span className="flex size-5 items-center justify-center rounded-full bg-[#e9c46a]/25 text-[#f3d98b]">
@@ -334,7 +357,7 @@ export function LessonsSection({
                       type="button"
                       onClick={() => {
                         setFocus(i);
-                        if (status !== "pending") setPaying(true);
+                        if (status !== "pending" && !planLocked) setPaying(true);
                       }}
                       aria-label={`${m.title}: premium, locked`}
                       className={tile}
