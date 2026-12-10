@@ -1,13 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isOwnProof } from "@/lib/payment-proofs";
-import { privateRoomPayment } from "@/lib/private-room-payment";
 import { privateModeFor } from "@/lib/private-rooms";
 import { readRoomForm } from "@/lib/room-form";
 import { cancelScheduledRoom, createRoom, deleteRoomByHost, setRoomRsvp, startScheduledRoomNow } from "@/lib/rooms";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/session";
+import { payRoomCreate, refundRoomCreate } from "@/lib/ticket-rules";
 
 export type CreateRoomState = { error: string | null };
 
@@ -33,26 +32,26 @@ export async function createRoomAction(
     scheduledFor = when;
   }
 
-  // Salle privée : verrouillée pour un simple membre ; Leader / Teacher → l'admin doit accepter.
   if (input.isPrivate && (await privateModeFor(user.id)) === "locked") {
     return { error: "Please finish your profile before opening a private room." };
   }
-  if (input.isPrivate) {
-    // Une capture qui n'est pas la sienne ne compte pas.
-    if (input.paymentProofId && !(await isOwnProof(input.paymentProofId, user.id))) input.paymentProofId = null;
-    const hasRef = Boolean(input.paymentRef && input.paymentRef.length >= 4);
-    if (!hasRef && !input.paymentProofId) {
-      return { error: "Please pay with MVola, then give the reference or a screenshot of the payment." };
-    }
-    input.paymentAmount = privateRoomPayment().price;
-  }
+  // Pas de paiement MVola pour une salle : elle coûte 1 ticket (Class, Pro, Leader, Coach)
+  input.paymentMethod = null;
+  input.paymentRef = null;
+  input.paymentProofId = null;
+  input.paymentAmount = null;
+
+  const label = input.topic ?? "New room";
+  const unpaid = await payRoomCreate(user.id, label);
+  if (unpaid) return { error: unpaid };
 
   let roomId: string;
   try {
-    const room = await createRoom(user.id, input, input.isPrivate, scheduledFor);
+    const room = await createRoom(user.id, input, false, scheduledFor);
     roomId = room.id;
   } catch (error) {
     console.error("[createRoomAction]", error);
+    await refundRoomCreate(user.id, label);
     return { error: "Could not create the room. Is the video server running?" };
   }
 

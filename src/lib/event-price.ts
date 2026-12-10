@@ -10,6 +10,11 @@ export function formatEventPrice(event: { isPaid: boolean; price: number | null;
   return `${new Intl.NumberFormat("fr-FR").format(event.price)} ${event.currency ?? "Ar"}`;
 }
 
+/** Pour les membres : un événement payant coûte 3 tickets (voir src/lib/ticket-rules.ts). */
+export function eventTicketsLabel(event: { isPaid: boolean }): string {
+  return event.isPaid ? "3 tickets" : "Free";
+}
+
 /** Le direct vidéo d'un événement : durée et nombre de places maximum. */
 export const EVENT_MAX_DURATION = 120;
 export const EVENT_MIN_PEOPLE = 2;

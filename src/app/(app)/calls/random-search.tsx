@@ -103,6 +103,7 @@ export function RandomSearchCard() {
             <p className="text-sm text-white/65">
               Practice English with a surprise member of the club.
             </p>
+            <p className="mt-0.5 text-xs text-white/45">The caller pays 1 ticket when the call starts.</p>
           </div>
           <button
             type="button"

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { callLimitMessage, createCall } from "@/lib/calls";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
+import { checkCanCall } from "@/lib/ticket-rules";
 
 // Les actions de la page Calls.
 
@@ -14,6 +15,9 @@ export async function startDirectCall(targetId: string): Promise<{ error: string
   // Pas d'appels en boucle : 20 minutes entre deux appels vers la même personne, 5 par jour au plus.
   const limit = await callLimitMessage(user.id, targetId);
   if (limit) return { error: limit };
+  // Celui qui appelle paie 1 ticket quand l'appel commence (Member : 1 appel par jour)
+  const tickets = await checkCanCall(user.id);
+  if (tickets) return { error: tickets };
 
   let callId: string;
   try {
@@ -38,6 +42,9 @@ const STALE_QUEUE_MS = 5 * 60 * 1000;
  */
 export async function startRandomSearch(): Promise<{ callId: string | null; error?: string }> {
   const user = await requireMember();
+  // Si un partenaire attend, c'est moi qui appelle : 1 ticket quand l'appel commence (Member : 1 par jour)
+  const tickets = await checkCanCall(user.id);
+  if (tickets) return { callId: null, error: tickets };
 
   // On nettoie les attentes abandonnées.
   await prisma.matchQueue.deleteMany({

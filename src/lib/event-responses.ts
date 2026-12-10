@@ -123,6 +123,8 @@ export async function setEventRegistration(
       userId,
       status: REGISTERED,
       paymentMethod: payment ? (payment.method ?? "mvola") : null,
+      // Payé en tickets : la place est confirmée tout de suite
+      paidAt: payment?.method === "tickets" ? new Date() : null,
       paymentRef: payment?.ref ?? null,
       paymentProofId: payment?.proofId ?? null,
     },

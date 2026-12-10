@@ -5,6 +5,7 @@ import { notifyAdmin } from "@/lib/admin-notifications";
 import { notifyMembers } from "@/lib/notifications";
 import { ringMembers } from "@/lib/rings";
 import { prisma } from "@/lib/prisma";
+import { payCall } from "@/lib/ticket-rules";
 import { pushToUsers } from "@/lib/push";
 
 // Tout ce qui concerne les appels vidéo dans la base de données + LiveKit.
@@ -178,10 +179,14 @@ export function getCallForMember(callId: string, userId: string) {
 
 /** Le compte à rebours démarre (les deux sont là) : c'est un vrai appel, il compte dans les limites. */
 export async function markCallStarted(callId: string, userId: string): Promise<void> {
-  await prisma.call.updateMany({
+  const { count } = await prisma.call.updateMany({
     where: { id: callId, startedAt: null, endedAt: null, participants: { some: { userId } } },
     data: { startedAt: new Date() },
   });
+  if (count === 0) return;
+  // C'est un vrai appel : celui qui a appelé paie 1 ticket (la personne appelée ne paie rien)
+  const call = await prisma.call.findUnique({ where: { id: callId }, select: { createdById: true } });
+  if (call) await payCall(call.createdById, callId);
 }
 
 /**

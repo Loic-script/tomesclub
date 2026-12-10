@@ -2,13 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { PaymentDialog } from "@/components/payment-dialog";
-import type { PayMethod } from "@/lib/payment-methods";
 import { EventDetailsSheet, type EventDetails } from "./event-details-sheet";
 import { registerToEvent } from "./actions";
 
 // Le bouton "Register" d'un événement.
 // Inscrit : une carte "You are registered" + (événement payant) le statut du paiement.
+// Événement payant : 3 tickets, pris à l'inscription (rendus si on annule avant le direct).
 export function RegisterButton({
   eventId,
   registered,
@@ -20,29 +19,22 @@ export function RegisterButton({
   registered: boolean;
   /** Paiement confirmé : on ne peut plus se désinscrire seul (voir l'admin). */
   locked?: boolean;
-  /** Événement payant : le prix ("10 000 Ar"), si l'admin a confirmé le paiement, et le numéro MVola. */
-  payment?: {
-    label: string;
-    paid: boolean;
-    mvola: string | null;
-    orange?: string | null;
-    receiver: string | null;
-  } | null;
+  /** Événement payant : le prix ("3 tickets") et si la place est payée. */
+  payment?: { label: string; paid: boolean } | null;
   /** Les détails de l'événement : montrés (description complète) avant de s'inscrire. */
   details?: EventDetails;
 }) {
   const router = useRouter();
   const [current, setCurrent] = useState(registered);
   const [pending, startTransition] = useTransition();
-  const [paying, setPaying] = useState(false);
   const [showing, setShowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function set(on: boolean, proof?: { method: PayMethod; ref: string; proofId: string | null }) {
+  function set(on: boolean) {
     setError(null);
     setCurrent(on);
     startTransition(async () => {
-      const problem = await registerToEvent(eventId, on, proof);
+      const problem = await registerToEvent(eventId, on);
       if (problem) {
         setCurrent(false);
         setError(problem);
@@ -51,11 +43,10 @@ export function RegisterButton({
     });
   }
 
-  /** Register : un événement payant ouvre d'abord la fenêtre MVola. */
+  /** Register : un événement payant prend ses tickets tout de suite. */
   function register() {
     setShowing(false);
-    if (payment && !payment.paid) setPaying(true);
-    else set(true);
+    set(true);
   }
 
   if (current) {
@@ -118,7 +109,7 @@ export function RegisterButton({
               <span
                 className={`font-semibold ${payment.paid ? "text-emerald-200" : "text-amber-200"}`}
               >
-                {payment.paid ? "Payment confirmed" : "Payment pending"}
+                {payment.paid ? "Paid" : "Payment pending"}
               </span>
               <span className="text-white/45">
                 {payment.paid
@@ -143,22 +134,6 @@ export function RegisterButton({
 
   return (
     <>
-      {paying && payment && (
-        <PaymentDialog
-          eyebrow="Paid event"
-          amountLabel={payment.label}
-          intro={`This event costs ${payment.label}. Send it to the admin by MVola or Orange Money. The admin checks it and confirms your place.`}
-          mvola={payment.mvola}
-          orange={payment.orange ?? null}
-          receiver={payment.receiver}
-          initial={null}
-          onCancel={() => setPaying(false)}
-          onPaid={(value) => {
-            setPaying(false);
-            set(true, { method: value.method, ref: value.ref, proofId: value.proofId });
-          }}
-        />
-      )}
       {error && (
         <p className="mb-2 rounded-xl bg-red-500/15 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30">
           {error}

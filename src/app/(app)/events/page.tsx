@@ -5,7 +5,6 @@ import { MyEvents } from "./my-events";
 import { canProposeEvents, formatMoney, listMyEvents } from "@/lib/member-events";
 import { listActivities } from "@/lib/activities";
 import { NewEventButton } from "@/app/admin/events/create-event-form";
-import { privateRoomPayment } from "@/lib/private-room-payment";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -13,7 +12,7 @@ import { delay, GlassCard, PageHeader } from "@/components/app-ui";
 import { prisma } from "@/lib/prisma";
 import { MemberAvatar } from "@/components/member-avatar";
 import { eventIsLive } from "@/lib/event-live";
-import { formatEventPrice } from "@/lib/event-price";
+import { eventTicketsLabel, formatEventPrice } from "@/lib/event-price";
 import { getEventRegistrations, type EventPerson } from "@/lib/event-responses";
 import { memberBadges } from "@/lib/member-badges";
 import { requireMember } from "@/lib/session";
@@ -75,7 +74,6 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
       : null,
   }));
   // Le numéro MVola de l'admin (événements payants)
-  const account = privateRoomPayment();
   const [registrationsById, creators] = await Promise.all([
     getEventRegistrations(
       upcoming.map((event) => event.id),
@@ -122,7 +120,7 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
                   title: event.title,
                   description: event.description,
                   dateLabel: event.startsAt ? formatLong(event.startsAt) : null,
-                  priceLabel: formatEventPrice(event),
+                  priceLabel: eventTicketsLabel(event),
                   isPaid: event.isPaid,
                   imageUrl: event.imageType ? `/api/event/image/${event.id}` : null,
                 };
@@ -178,11 +176,8 @@ async function EventsHome({ searchParams }: { searchParams: PageProps<"/events">
                           payment={
                             event.isPaid
                               ? {
-                                  label: formatEventPrice(event),
+                                  label: eventTicketsLabel(event),
                                   paid: registrations?.minePaid ?? false,
-                                  mvola: account.mvola,
-                                  orange: account.orange,
-                                  receiver: account.receiver,
                                 }
                               : null
                           }

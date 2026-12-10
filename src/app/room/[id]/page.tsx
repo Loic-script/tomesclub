@@ -28,6 +28,8 @@ import {
   roomStartsLater,
 } from "@/lib/rooms";
 import { prisma } from "@/lib/prisma";
+import { payRoomJoin } from "@/lib/ticket-rules";
+import { TicketIcon } from "@/components/ticket-icon";
 import { getCurrentUser, requireMember } from "@/lib/session";
 import { endRoomIfOver } from "./actions";
 
@@ -231,6 +233,28 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
           >
             Back to rooms
           </Link>
+        </div>
+      );
+    }
+  }
+
+  // Salle publique : 1 ticket pour entrer (une seule fois par salle). L'hôte et l'admin ne paient pas.
+  if (!hosting && !room.isPrivate) {
+    const problem = await payRoomJoin(user.id, room.id, room.topic ?? room.name);
+    if (problem) {
+      return (
+        <div className="m-auto max-w-sm px-6 text-center">
+          <TicketIcon className="mx-auto size-10 text-amber-300" />
+          <h1 className="mt-3 font-display text-2xl font-bold text-white">You need a ticket</h1>
+          <p className="mt-2 text-sm text-white/60">{problem}</p>
+          <div className="mt-6 flex justify-center gap-2">
+            <Link href={back} className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-bold text-white">
+              Back to rooms
+            </Link>
+            <Link href="/tickets" className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white">
+              Get tickets
+            </Link>
+          </div>
         </div>
       );
     }

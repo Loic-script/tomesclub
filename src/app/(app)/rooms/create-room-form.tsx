@@ -708,8 +708,8 @@ function RoomOptions({
           : visibility === "private" && privateMode === "approval"
             ? "Send to the admin for approval"
             : scheduling && visibility === "public"
-              ? "Schedule the room"
-              : "Confirm and open the room"}
+              ? "Schedule the room · 1 ticket"
+              : "Open the room · 1 ticket"}
       </button>
       {/* L'autre bouton : programmer (ou revenir à « maintenant ») */}
       {visibility === "public" && (

@@ -170,9 +170,10 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
         {started ? (
           <Link
             href={`/room/${room.id}`}
+            prefetch={false}
             className="anim-pop shrink-0 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg"
           >
-            Join now
+            {room.isMine ? "Join now" : "Join now · 1 ticket"}
           </Link>
         ) : room.isMine ? (
           confirmCancel ? (

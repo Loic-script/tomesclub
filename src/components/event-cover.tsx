@@ -1,5 +1,5 @@
 import { eventIsLive } from "@/lib/event-live";
-import { formatEventPrice } from "@/lib/event-price";
+import { eventTicketsLabel } from "@/lib/event-price";
 
 export type EventCoverData = {
   id: string;
@@ -69,7 +69,7 @@ export function EventCover({
           event.isPaid ? "bg-accent text-navy" : "bg-emerald-500 text-white"
         }`}
       >
-        {formatEventPrice(event)}
+        {eventTicketsLabel(event)}
       </span>
       </div>
 

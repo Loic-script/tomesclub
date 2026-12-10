@@ -5,22 +5,21 @@ import { prisma } from "@/lib/prisma";
 import { openLiveKitRoom } from "@/lib/rooms";
 
 // Les salles privées :
-//  - tout membre (Member, Leader, Teacher) peut en ouvrir : il paie par MVola,
-//    puis l admin vérifie et accepte ;
+//  - Class / Pro Member, Leader et Coach en ouvrent pour 1 ticket, tout de suite (src/lib/ticket-rules.ts) ;
+//    les anciennes salles « en attente » (paiement MVola) restent à accepter par l'admin ;
 //  - l'admin en ouvre directement ;
 //  - seuls l'hôte, l'admin et les membres invités par l'hôte peuvent entrer.
 
 /** Qui peut ouvrir une salle privée, et comment. */
 export type PrivateRoomMode = "locked" | "approval" | "direct";
 
-/** Tout membre au profil terminé → "approval" (paiement + accord de l admin). */
+/** Membre au profil terminé → "direct" (1 ticket, la salle s'ouvre tout de suite). */
 export async function privateModeFor(userId: string): Promise<PrivateRoomMode> {
-  // Tous les membres (Member, Leader, Teacher) : paiement MVola, puis accord de l admin.
   const member = await prisma.profile.findUnique({
     where: { userId },
     select: { completedAt: true },
   });
-  return member?.completedAt ? "approval" : "locked";
+  return member?.completedAt ? "direct" : "locked";
 }
 
 export type InvitableMember = { id: string; name: string; hasPhoto: boolean };

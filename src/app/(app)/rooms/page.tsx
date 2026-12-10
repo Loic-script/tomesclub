@@ -1,7 +1,8 @@
 import { UiCalendar } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
-import { privateRoomPayment } from "@/lib/private-room-payment";
+import { canCreateRooms } from "@/lib/ticket-rules";
+import { TicketIcon } from "@/components/ticket-icon";
 import { listInvitableMembers, privateModeFor } from "@/lib/private-rooms";
 import { ActivityIcon } from "@/components/activity-icon";
 import Link from "next/link";
@@ -36,12 +37,13 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
   const params = await searchParams;
   const refused = params.refused === "1";
   const justScheduled = typeof params.scheduled === "string" ? params.scheduled : null;
-  const [rooms, activities, privateMode, members, scheduled] = await Promise.all([
+  const [rooms, activities, privateMode, members, scheduled, canCreate] = await Promise.all([
     listOpenRooms(user.id),
     listActivities(),
     privateModeFor(user.id),
     listInvitableMembers(user.id),
     listScheduledRooms(user.id),
+    canCreateRooms(user.id),
   ]);
   const activityByKey = await getActivityMap([...(rooms ?? []), ...scheduled].map((room) => room.activity));
 
@@ -68,12 +70,24 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
         )}
 
         <div className="anim-rise" style={delay(150)}>
-          <CreateRoomForm
-            activities={activities}
-            privateMode={privateMode}
-            members={members}
-            payment={privateRoomPayment()}
-          />
+          {canCreate ? (
+            <CreateRoomForm activities={activities} privateMode={privateMode} members={members} />
+          ) : (
+            // Member : il rejoint les salles ; pour en créer, il faut un abonnement
+            <Link
+              href="/tickets"
+              className="neu flex items-center gap-3 rounded-[1.6rem] px-5 py-4 text-left transition hover:brightness-110"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-300/15 text-amber-200">
+                <TicketIcon className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-white">Create your own rooms</span>
+                <span className="block text-xs text-white/55">For Class Member and Pro Member · 1 ticket per room</span>
+              </span>
+              <span className="shrink-0 text-sm font-bold text-accent">See plans</span>
+            </Link>
+          )}
         </div>
 
         {/* Les salles programmées : tout le monde les voit, et peut dire « je participe »
@@ -245,9 +259,16 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
                         ) : (
                           <Link
                             href={`/room/${room.id}`}
-                            className="neu-btn shrink-0 rounded-full bg-brand px-5 py-2 text-sm font-bold text-white shadow-md"
+                            prefetch={false}
+                            className="neu-btn inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-5 py-2 text-sm font-bold text-white shadow-md"
                           >
                             Join
+                            {/* Salle publique d'un autre : 1 ticket (une seule fois) */}
+                            {!room.isMine && !room.isPrivate && (
+                              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-white/75">
+                                · <TicketIcon className="size-3.5" />1
+                              </span>
+                            )}
                           </Link>
                         )}
                       </div>

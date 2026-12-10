@@ -17,8 +17,7 @@ import { getActivityMap } from "@/lib/activities";
 import { levelLabel } from "@/lib/room-activities";
 import { RegisterButton } from "../events/event-response-buttons";
 import { getEventRegistrations } from "@/lib/event-responses";
-import { formatEventPrice } from "@/lib/event-price";
-import { privateRoomPayment } from "@/lib/private-room-payment";
+import { eventTicketsLabel } from "@/lib/event-price";
 import { listActiveCalls } from "@/lib/calls";
 import { prisma } from "@/lib/prisma";
 import { listOpenRooms } from "@/lib/rooms";
@@ -80,7 +79,6 @@ async function HomeDashboard() {
     await Promise.all([loadHome(user.id), countUnread(user.id), getGuideSteps(), shouldShowGuide(user.id)]);
   // Mes inscriptions aux prochains événements (pour le bouton Register), et le numéro MVola de l'admin
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
-  const account = privateRoomPayment();
   // Les salles programmées à venir (les 3 plus proches)
   const scheduled = await listScheduledRooms(user.id, 8);
   const scheduledActivities = await getActivityMap(scheduled.map((room) => room.activity));
@@ -178,18 +176,15 @@ async function HomeDashboard() {
                           title: event.title,
                           description: event.description,
                           dateLabel: event.startsAt ? longDate(event.startsAt) : null,
-                          priceLabel: formatEventPrice(event),
+                          priceLabel: eventTicketsLabel(event),
                           isPaid: event.isPaid,
                           imageUrl: event.imageType ? `/api/event/image/${event.id}` : null,
                         }}
                         payment={
                           event.isPaid
                             ? {
-                                label: formatEventPrice(event),
+                                label: eventTicketsLabel(event),
                                 paid: mine?.minePaid ?? false,
-                                mvola: account.mvola,
-                                orange: account.orange,
-                                receiver: account.receiver,
                               }
                             : null
                         }
