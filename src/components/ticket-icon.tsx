@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /** L'icône « ticket » (traits fins), pour la barre de navigation, la barre du haut et la page Tickets. */
 export function TicketIcon({ className = "size-5" }: { className?: string }) {
   return (
@@ -16,3 +18,16 @@ export function TicketIcon({ className = "size-5" }: { className?: string }) {
     </svg>
   );
 }
+
+/** Deux trous ronds découpés dans une carte (masque CSS), comme un vrai ticket. */
+function notches(first: string, second: string, radius: number): CSSProperties {
+  const hole = (at: string) => `radial-gradient(circle at ${at}, transparent ${radius}px, #000 ${radius + 0.5}px)`;
+  const image = `${hole(first)}, ${hole(second)}`;
+  return { maskImage: image, WebkitMaskImage: image, maskComposite: "intersect", WebkitMaskComposite: "source-in" };
+}
+
+/** Les encoches en haut et en bas, à la ligne de découpe (x = position de la ligne, ex : "66%"). */
+export const stubNotches = (x: string, radius = 11): CSSProperties => notches(`${x} 0`, `${x} 100%`, radius);
+
+/** Les encoches à gauche et à droite (petits tickets des packs). */
+export const sideNotches = (radius = 8): CSSProperties => notches("0 50%", "100% 50%", radius);
