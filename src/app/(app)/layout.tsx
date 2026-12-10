@@ -10,6 +10,11 @@ import { PresencePing } from "@/components/presence-ping";
 import { SideCalendar } from "@/components/side-calendar";
 import { SideCalendarWithEvents } from "@/components/side-calendar-events";
 import { SideMembers, SideMembersFallback } from "@/components/side-members";
+import { SideTickets } from "@/components/side-tickets";
+import { userTypeLabel } from "@/lib/onboarding-options";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/session";
+import { getWallet } from "@/lib/tickets";
 
 // La coque de l'application membre : le fond sombre de la page d'authentification,
 // avec les cartes claires en relief qui flottent dessus. Sur grand écran,
@@ -44,14 +49,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         style={{ "--d": "1000ms", "--float": "8s" } as React.CSSProperties}
       />
 
-      {/* Le calendrier marque les jours d'événement : lu au moment de la requête → <Suspense>. */}
-      <Suspense
-        fallback={
-          <SideCalendar className="app-side fixed left-10 top-1/2 z-10 hidden -translate-y-1/2 xl:block" />
-        }
-      >
-        <SideCalendarWithEvents className="app-side fixed left-10 top-1/2 z-10 hidden -translate-y-1/2 xl:block" />
-      </Suspense>
+      {/* Grand écran, à gauche en haut : mes tickets, puis le calendrier.
+          Lus au moment de la requête → <Suspense>. */}
+      <div className="app-side fixed left-10 top-8 z-10 hidden w-72 flex-col gap-4 xl:flex">
+        <Suspense fallback={<div aria-hidden className="h-[5.5rem]" />}>
+          <SideTicketsForMe />
+        </Suspense>
+        <Suspense fallback={<SideCalendar />}>
+          <SideCalendarWithEvents />
+        </Suspense>
+      </div>
 
       {/* Colonne centrale, largeur "téléphone" même sur grand écran */}
       <div className="app-column relative z-10 mx-auto w-full max-w-lg flex-1 px-4 pb-32 pt-8 max-lg:pt-0 max-sm:pb-4">
@@ -91,6 +98,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <PresencePing />
     </div>
   );
+}
+
+/** Grand écran : mon solde de tickets (en haut à gauche). */
+async function SideTicketsForMe() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const [wallet, profile] = await Promise.all([
+    getWallet(user.id),
+    prisma.profile.findUnique({ where: { userId: user.id }, select: { role: true } }),
+  ]);
+  if (!wallet) return null;
+  return <SideTickets initial={wallet.total} title={userTypeLabel(profile?.role)} className="anim-rise" />;
 }
 
 /** La barre du bas, avec les étapes du guide (le « ? » du menu « + »). */
