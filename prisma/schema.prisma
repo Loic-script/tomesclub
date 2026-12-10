@@ -58,6 +58,11 @@ model User {
   // La discussion avec le coach (admin)
   coachMessages CoachMessage[]
 
+  // Tickets : abonnements (Class / Pro), achats à vérifier, et l historique (+ / -)
+  subscriptions Subscription[]
+  ticketOrders  TicketOrder[]
+  ticketMoves   TicketMove[]
+
   // Abonnements : les membres que je suis, et ceux qui me suivent
   following Follow[] @relation("Following")
   followers Follow[] @relation("Followers")
@@ -151,6 +156,14 @@ model Profile {
   lastSeenAt    DateTime?
   /// Le guide "How it works" : vu le (null = à montrer une fois, à l'arrivée)
   guideSeenAt   DateTime?
+  /// Tickets achetés (packs, cadeaux de l admin) : ils ne disparaissent jamais
+  ticketsBought    Int       @default(0)
+  /// Tickets du forfait : 3 gratuits chaque semaine (Member), ou ceux de l abonnement (40 / 100).
+  /// Ils disparaissent à ticketsPlanUntil (lundi suivant, ou fin des 30 jours de l abonnement).
+  ticketsPlan      Int       @default(0)
+  ticketsPlanUntil DateTime?
+  /// L abonnement en cours : class | pro (null = aucun, tickets gratuits de la semaine)
+  plan             String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
 
@@ -705,4 +718,78 @@ model ProformaInvoice {
 
   @@index([createdAt])
   @@map("proforma_invoice")
+}
+
+// ===================================================================
+// Tickets et abonnements (Member / Class Member / Pro Member)
+// ===================================================================
+
+/// Une période d'abonnement de 30 jours (Class Member ou Pro Member).
+/// Un nouveau paiement pendant un abonnement en cours commence à la fin de celui-ci.
+model Subscription {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// class | pro
+  plan     String
+  /// true = le tarif réduit de l'engagement 1 an (payé chaque mois)
+  yearly   Boolean  @default(false)
+  startsAt DateTime
+  endsAt   DateTime
+  /// payment (payé par le membre) | admin (donné par l'admin)
+  source   String
+  /// La commande payée (table ticket_order), si source = payment
+  orderId  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, endsAt])
+  @@map("subscription")
+}
+
+/// Un achat payé par MVola / Orange Money : un pack de tickets ou un mois d'abonnement.
+/// L'admin vérifie la référence ou la capture, puis valide (paid) ou supprime la commande.
+model TicketOrder {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// pack | class | pro
+  kind           String
+  /// Pack : le nombre de tickets achetés (5 | 10 | 20)
+  tickets        Int?
+  /// Abonnement : le tarif réduit de l'engagement 1 an
+  yearly         Boolean   @default(false)
+  /// Le prix (Ariary)
+  amount         Int
+  /// mvola | orange
+  paymentMethod  String?
+  paymentRef     String?
+  paymentProofId String?
+  /// pending (à vérifier) | paid (validé)
+  status         String    @default("pending")
+  createdAt      DateTime  @default(now())
+  decidedAt      DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("ticket_order")
+}
+
+/// L'historique des tickets d'un membre : + reçus, - dépensés.
+model TicketMove {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// + reçu / - dépensé
+  amount    Int
+  /// buy | admin | refund | room-join | room-create | call | event | lesson | activity
+  reason    String
+  /// L'objet lié (salle, appel, événement, commande...)
+  refId     String?
+  /// Le texte affiché dans l'historique
+  label     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, reason, createdAt])
+  @@map("ticket_move")
 }

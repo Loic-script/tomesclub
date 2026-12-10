@@ -7,14 +7,15 @@ import { PayMethodLogo } from "@/components/payment-dialog";
 import { PAY_METHOD_NAMES, type PayMethod } from "@/lib/payment-methods";
 import { setPaidAction } from "../events/actions";
 import { PaymentCheckDialog } from "../payment-check-dialog";
-import { decideCoursePaymentAction } from "./actions";
+import { confirmTicketOrderAction, decideCoursePaymentAction, deleteTicketOrderAction } from "./actions";
 
 // La liste des paiements de l'admin : un clic ouvre la vérification (référence, capture),
-// puis Confirm / Refuse. Les salles privées se valident dans Rooms (le bouton y mène).
+// puis Confirm / Refuse / Delete. Chaque bouton demande une confirmation (« Yes, ... »).
+// Les salles privées se valident dans Rooms (le bouton y mène).
 
 export type PaymentItem = {
   key: string;
-  kind: "course" | "event" | "room";
+  kind: "tickets" | "course" | "event" | "room";
   status: "pending" | "paid" | "refused";
   memberId: string | null;
   memberName: string;
@@ -28,25 +29,125 @@ export type PaymentItem = {
   sortAt: number;
   purchaseId?: string;
   eventId?: string;
+  orderId?: string;
 };
 
-const KIND_LABEL: Record<PaymentItem["kind"], string> = { course: "Lessons", event: "Event", room: "Private room" };
+const KIND_LABEL: Record<PaymentItem["kind"], string> = { tickets: "Tickets", course: "Lessons", event: "Event", room: "Private room" };
 const KIND_TONE: Record<PaymentItem["kind"], string> = {
+  tickets: "bg-amber-400/20 text-amber-200",
   course: "bg-accent/20 text-accent",
   event: "bg-violet-400/20 text-violet-200",
   room: "bg-sky-400/20 text-sky-200",
 };
 
+/** Ce que l'admin veut faire : valider, refuser (leçons, événement), ou supprimer (tickets). */
+type Decision = "confirm" | "refuse" | "delete" | "unpay";
+
+const QUESTION: Record<Decision, string> = {
+  confirm: "Did you find this money on your phone? The member gets what was paid.",
+  refuse: "Refuse this payment? The member is told to send it again.",
+  delete: "Delete this payment? The member is told the payment was not found.",
+  unpay: "Cancel this confirmation? The member loses access again.",
+};
+const YES: Record<Decision, string> = { confirm: "Yes, confirm", refuse: "Yes, refuse", delete: "Yes, delete", unpay: "Yes, cancel it" };
+
 export function PaymentList({ items }: { items: PaymentItem[] }) {
   const [open, setOpen] = useState<PaymentItem | null>(null);
+  const [asking, setAsking] = useState<Decision | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function decide(item: PaymentItem, paid: boolean) {
+  function close() {
+    setOpen(null);
+    setAsking(null);
+  }
+
+  function decide(item: PaymentItem, decision: Decision) {
     startTransition(async () => {
+      const paid = decision === "confirm";
+      if (item.kind === "tickets" && item.orderId) {
+        if (decision === "confirm") await confirmTicketOrderAction(item.orderId);
+        if (decision === "delete") await deleteTicketOrderAction(item.orderId);
+      }
       if (item.kind === "course" && item.purchaseId) await decideCoursePaymentAction(item.purchaseId, paid);
       if (item.kind === "event" && item.eventId && item.memberId) await setPaidAction(item.eventId, item.memberId, paid);
-      setOpen(null);
+      close();
     });
+  }
+
+  /** Un bouton qui demande d'abord « Yes, ... ». */
+  const ask = (decision: Decision, label: string, tone: "good" | "bad" | "soft") => (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => setAsking(decision)}
+      className={`flex-1 rounded-full py-2.5 text-sm font-bold transition disabled:opacity-50 ${
+        tone === "good"
+          ? "bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-900/40 hover:brightness-110"
+          : tone === "bad"
+            ? "font-semibold text-red-200 ring-1 ring-red-300/30 hover:bg-red-500/15"
+            : "font-semibold text-white/70 ring-1 ring-white/15 hover:bg-white/10 hover:text-white"
+      }`}
+    >
+      {label}
+    </button>
+  );
+
+  function actionsFor(item: PaymentItem) {
+    // La fenêtre de confirmation : la question, puis « Yes » ou « No »
+    if (asking) {
+      return (
+        <div className="anim-pop w-full">
+          <p className="mb-2.5 text-center text-sm font-semibold text-white">{QUESTION[asking]}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setAsking(null)}
+              className="flex-1 rounded-full bg-white/10 py-2.5 text-sm font-bold hover:bg-white/15 disabled:opacity-50"
+            >
+              No
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => decide(item, asking)}
+              className={`flex-1 rounded-full py-2.5 text-sm font-bold text-white shadow-lg disabled:opacity-60 ${
+                asking === "confirm" ? "bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-emerald-900/40" : "bg-red-500 shadow-red-900/40 hover:bg-red-600"
+              }`}
+            >
+              {pending ? "Saving..." : YES[asking]}
+            </button>
+          </div>
+        </div>
+      );
+    }
+    if (item.kind === "room") {
+      return (
+        <Link
+          href="/admin/rooms"
+          className="flex-1 rounded-full bg-gradient-to-r from-accent to-brand py-2.5 text-center text-sm font-bold text-white"
+        >
+          Accept in Rooms
+        </Link>
+      );
+    }
+    if (item.status === "paid") {
+      return (
+        <>
+          {item.kind !== "tickets" && ask("unpay", item.kind === "course" ? "Cancel (lock again)" : "Mark as not paid", "soft")}
+          <button type="button" onClick={close} className="flex-1 rounded-full bg-white/10 py-2.5 text-sm font-bold hover:bg-white/15">
+            Close
+          </button>
+        </>
+      );
+    }
+    return (
+      <>
+        {item.kind === "tickets" && ask("delete", "Delete", "bad")}
+        {item.kind === "course" && item.status === "pending" && ask("refuse", "Refuse", "bad")}
+        {ask("confirm", "Confirm payment", "good")}
+      </>
+    );
   }
 
   return (
@@ -56,7 +157,10 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
           <li key={item.key}>
             <button
               type="button"
-              onClick={() => setOpen(item)}
+              onClick={() => {
+                setAsking(null);
+                setOpen(item);
+              }}
               className="group flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition hover:bg-white/[0.05]"
             >
               {item.memberId ? (
@@ -68,12 +172,12 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
               )}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-bold text-white">{item.memberName}</span>
+                  <span className="text-sm font-bold text-white">{item.memberName}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${KIND_TONE[item.kind]}`}>
                     {KIND_LABEL[item.kind]}
                   </span>
                 </span>
-                <span className="block truncate text-[12.5px] text-white/60">
+                <span className="block text-[12.5px] text-white/60">
                   {item.context} · {PAY_METHOD_NAMES[item.method]} · {item.reference ? `ref ${item.reference}` : item.proofId ? "screenshot" : "no reference"} · {item.when}
                 </span>
               </span>
@@ -88,7 +192,7 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
 
       {open && (
         <PaymentCheckDialog
-          onClose={() => setOpen(null)}
+          onClose={close}
           check={{
             memberId: open.memberId,
             memberName: open.memberName,
@@ -100,51 +204,7 @@ export function PaymentList({ items }: { items: PaymentItem[] }) {
             confirmed: open.status === "paid",
             method: open.method,
           }}
-          actions={
-            open.kind === "room" ? (
-              <Link
-                href="/admin/rooms"
-                className="flex-1 rounded-full bg-gradient-to-r from-accent to-brand py-2.5 text-center text-sm font-bold text-white"
-              >
-                Accept in Rooms
-              </Link>
-            ) : open.status === "paid" ? (
-              <>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => decide(open, false)}
-                  className="flex-1 rounded-full py-2.5 text-sm font-semibold text-white/70 ring-1 ring-white/15 hover:bg-white/10 hover:text-white disabled:opacity-50"
-                >
-                  {open.kind === "course" ? "Cancel (lock again)" : "Mark as not paid"}
-                </button>
-                <button type="button" onClick={() => setOpen(null)} className="flex-1 rounded-full bg-white/10 py-2.5 text-sm font-bold hover:bg-white/15">
-                  Close
-                </button>
-              </>
-            ) : (
-              <>
-                {open.kind === "course" && open.status === "pending" && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => decide(open, false)}
-                    className="flex-1 rounded-full py-2.5 text-sm font-semibold text-red-200 ring-1 ring-red-300/30 hover:bg-red-500/15 disabled:opacity-50"
-                  >
-                    Refuse
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => decide(open, true)}
-                  className="flex-1 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/40 transition hover:brightness-110 disabled:opacity-60"
-                >
-                  {pending ? "Saving..." : "Confirm payment"}
-                </button>
-              </>
-            )
-          }
+          actions={actionsFor(open)}
         />
       )}
     </>

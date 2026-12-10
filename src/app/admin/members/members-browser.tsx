@@ -30,8 +30,9 @@ const FILTERS = [
   { key: "waiting", label: "Waiting" },
   { key: "member", label: "Members" },
   { key: "student", label: "Class Members" },
+  { key: "pro", label: "Pro Members" },
   { key: "leader", label: "Leaders" },
-  { key: "teacher", label: "Teachers" },
+  { key: "teacher", label: "Coaches" },
   { key: "pending", label: "Not finished" },
 ] as const;
 type FilterKey = (typeof FILTERS)[number]["key"];
@@ -44,7 +45,7 @@ function simplify(text: string): string {
 function matchesFilter(member: AdminMemberRow, filter: FilterKey): boolean {
   if (filter === "online") return member.online;
   if (filter === "waiting") return Boolean(member.roleRequest);
-  if (filter === "member" || filter === "student" || filter === "leader" || filter === "teacher") return roleOf(member.role) === filter;
+  if (filter === "member" || filter === "student" || filter === "pro" || filter === "leader" || filter === "teacher") return roleOf(member.role) === filter;
   if (filter === "pending") return !member.completed;
   return true;
 }
@@ -129,7 +130,7 @@ export function MembersBrowser({ members }: { members: AdminMemberRow[] }) {
                 }`}
               >
                 {option.key === "online" && <span aria-hidden className="size-1.5 rounded-full bg-emerald-300" />}
-                {(option.key === "member" || option.key === "student" || option.key === "leader" || option.key === "teacher") && (
+                {(option.key === "member" || option.key === "student" || option.key === "pro" || option.key === "leader" || option.key === "teacher") && (
                   <RoleIcon role={option.key} className="size-3.5 opacity-80" />
                 )}
                 {option.label}

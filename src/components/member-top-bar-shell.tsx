@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { TicketIcon } from "@/components/ticket-icon";
 import { authClient } from "@/lib/auth-client";
 
 /** L'enveloppe de la barre du haut : bleue, collée en haut, sur toutes les pages membres (téléphone et tablette). */
@@ -14,6 +16,29 @@ export function MemberTopBarShell({ children }: { children?: ReactNode }) {
     <header className={`${chat ? "max-sm:hidden " : ""}sticky top-0 z-30 -mx-4 mb-5 flex items-center gap-3 border-b border-white/10 bg-[#141c4a]/95 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md lg:hidden`}>
       {children}
     </header>
+  );
+}
+
+/** Mon solde de tickets (→ page Tickets). Mis à jour par la barre de navigation (événement « tc:tickets »). */
+export function TopBarTickets({ initial }: { initial: number }) {
+  const [count, setCount] = useState(initial);
+  useEffect(() => {
+    const onTickets = (event: Event) => {
+      const value = (event as CustomEvent<number>).detail;
+      if (typeof value === "number") setCount(value);
+    };
+    window.addEventListener("tc:tickets", onTickets);
+    return () => window.removeEventListener("tc:tickets", onTickets);
+  }, []);
+  return (
+    <Link
+      href="/tickets"
+      aria-label={`My tickets: ${count}`}
+      className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ffcf5a] to-[#f5a524] px-3 py-2 text-xs font-extrabold tabular-nums text-[#2a1238] shadow-md shadow-black/30 transition active:scale-95"
+    >
+      <TicketIcon className="size-4" />
+      {count}
+    </Link>
   );
 }
 

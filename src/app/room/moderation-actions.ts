@@ -30,7 +30,7 @@ export async function removeParticipantAction(
   if (!(await canModerate(kind, targetId, actor))) {
     return {
       ok: false,
-      error: "Only the host (Leader or Teacher) or the admin can do this.",
+      error: "Only the host (Leader or Coach) or the admin can do this.",
     };
   }
   const host = await hostOf(kind, targetId);

@@ -10,7 +10,10 @@ import { prisma } from "@/lib/prisma";
 import { ArrowIcon, CalendarIcon, PhoneIcon, RoomIcon, UsersIcon } from "../../admin-icons";
 import { Chip, delay, Panel } from "../../admin-ui";
 import { DeleteMemberButton } from "../delete-member-button";
+import { MemberTickets } from "../member-tickets";
 import { RoleStatus } from "../role-status";
+import { getWallet, listCurrentSubscriptions } from "@/lib/tickets";
+import { formatTickets, isPlanId, PLANS } from "@/lib/tickets-shared";
 import { FollowStat, type FollowPerson } from "@/components/follow-stat";
 
 export const metadata: Metadata = { title: "Member profile · Admin" };
@@ -85,7 +88,7 @@ async function loadMember(userId: string) {
 
 async function MemberProfile({ userId }: { userId: string }) {
   await requireAdmin();
-  const member = await loadMember(userId);
+  const [member, wallet, subscriptions] = await Promise.all([loadMember(userId), getWallet(userId), listCurrentSubscriptions(userId)]);
   if (!member) notFound();
 
   const profile = member.profile;
@@ -117,6 +120,20 @@ async function MemberProfile({ userId }: { userId: string }) {
     name: person.name,
     hasPhoto: Boolean(person.profile?.photoType),
   }));
+
+  // Le solde de tickets, en clair pour l'admin : forfait (jusqu'à quand) + achetés, et le mois suivant déjà payé
+  const until = (value: Date | null) =>
+    value ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Indian/Antananarivo" }).format(value) : "?";
+  const nextSub = subscriptions.find((sub) => sub.upcoming);
+  const ticketDetail = wallet
+    ? [
+        `${formatTickets(wallet.plan)} ${wallet.planId ? `from the ${PLANS[wallet.planId].label} plan` : "free this week"}, until ${until(wallet.planUntil)}`,
+        `${formatTickets(wallet.bought)} bought`,
+        nextSub && isPlanId(nextSub.plan) ? `next: ${PLANS[nextSub.plan].label} from ${until(nextSub.startsAt)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   const stats = [
     { label: "Video calls", value: member._count.callParticipation, icon: <PhoneIcon className="size-4" /> },
@@ -208,6 +225,13 @@ async function MemberProfile({ userId }: { userId: string }) {
           )}
         </dl>
       </section>
+
+      {/* ----- Les tickets ----- */}
+      {wallet && (
+        <Panel className="mt-5 max-sm:-mx-4 max-sm:!rounded-none max-sm:!border-x-0" style={delay(110)} title="Tickets">
+          <MemberTickets userId={member.id} firstName={profile?.firstName ?? member.name} total={wallet.total} detail={ticketDetail} />
+        </Panel>
+      )}
 
       {/* ----- Les informations ----- */}
       {!profile ? (

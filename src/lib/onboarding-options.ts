@@ -43,23 +43,26 @@ export type OccupationKind = (typeof OCCUPATIONS)[number]["kind"];
 export const USER_TYPES = [
   { value: "member", label: "Member", hint: "I practice my English" },
   { value: "leader", label: "Leader", hint: "I lead a group" },
-  { value: "teacher", label: "Teacher", hint: "I teach English" },
+  { value: "teacher", label: "Coach", hint: "I teach English" },
 ] as const;
 
 export type UserType = (typeof USER_TYPES)[number]["value"];
 
 /**
- * Tous les statuts. L admin peut donner n importe lequel à chaque utilisateur.
- * Class Member ne se demande pas : un Member le devient tout seul quand l admin confirme
- * le paiement d un niveau de l English course (un Leader ou un Teacher garde son statut).
- * En base, sa valeur reste "student".
+ * Tous les statuts. Leader et Coach (valeur "teacher" en base) : donnés par l admin, sans abonnement.
+ * Class Member (valeur "student") et Pro Member (valeur "pro") viennent d un abonnement de 30 jours
+ * (payé, ou donné par l admin) : à la fin, le statut redevient Member (voir src/lib/tickets.ts).
  */
 export const ROLES = [
   { value: "member", label: "Member" },
   { value: "student", label: "Class Member" },
+  { value: "pro", label: "Pro Member" },
   { value: "leader", label: "Leader" },
-  { value: "teacher", label: "Teacher" },
+  { value: "teacher", label: "Coach" },
 ] as const;
+
+/** Les statuts que l admin choisit à la main (Class / Pro viennent d un abonnement). */
+export const MANUAL_ROLES = ["member", "leader", "teacher"] as const;
 
 export type Role = (typeof ROLES)[number]["value"];
 

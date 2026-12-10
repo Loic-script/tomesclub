@@ -46,8 +46,8 @@ export type ProfileFormInitial = {
   userType: string;
   /** true = Leader / Teacher pas encore validé par l'admin. */
   userTypePending: boolean;
-  /** true = Class Member (il a payé un niveau du cours) : le choix « Member » devient « Class Member ». */
-  classMember?: boolean;
+  /** Class / Pro Member (abonnement) : le choix « Member » s'affiche avec ce titre. */
+  memberLabel?: string | null;
   /** L'adresse de la photo déjà enregistrée (mode edit), sinon null. */
   photoUrl: string | null;
 };
@@ -105,8 +105,8 @@ export function ProfileForm({
   const [phone, setPhone] = useState(initial.phone);
   // Rien de choisi au départ (inscription) : le membre doit choisir.
   const [userType, setUserType] = useState(initial.userType);
-  // Après le paiement confirmé d'une leçon, « Member » s'affiche « Class Member »
-  const memberLabel = initial.classMember ? "Class Member" : "Member";
+  // Pendant un abonnement, « Member » s'affiche « Class Member » ou « Pro Member »
+  const memberLabel = initial.memberLabel ?? "Member";
 
   // --- Étape 2 ---
   const [occupations, setOccupations] = useState<OccupationState>(
@@ -143,7 +143,7 @@ export function ProfileForm({
       if (!firstName.trim() || !lastName.trim()) return "Please fill in your first and last name.";
       if (!birthDate) return "Please give your date of birth.";
       if (!country) return "Please choose your country.";
-      if (!userType) return `Please choose who you are: ${memberLabel}, Leader or Teacher.`;
+      if (!userType) return `Please choose who you are: ${memberLabel}, Leader or Coach.`;
     }
     // Au moins une occupation cochée (le détail est facultatif)
     if (index === 1 && !OCCUPATIONS.some((occupation) => occupations[occupation.kind].on)) {
@@ -439,7 +439,7 @@ export function ProfileForm({
                       selected={userType === type.value}
                       onClick={() => setUserType(type.value)}
                       title={type.value === "member" ? memberLabel : type.label}
-                      hint={type.value === "member" && initial.classMember ? "I take the English course" : type.hint}
+                      hint={type.value === "member" && initial.memberLabel ? "My plan is active" : type.hint}
                     />
                   ))}
                 </div>

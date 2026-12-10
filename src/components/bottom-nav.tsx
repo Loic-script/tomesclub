@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { SideRail, type RailItem } from "@/components/side-rail";
 import { GuideDialog } from "@/components/guide-dialog";
 import { GuideQuestionIcon } from "@/components/guide-icons";
+import { TicketIcon } from "@/components/ticket-icon";
 import { authClient } from "@/lib/auth-client";
 import { COURSE_OPEN } from "@/lib/course-access";
 import type { GuideStepData } from "@/lib/guide-defaults";
@@ -26,7 +27,7 @@ export function BottomNav({ guideSteps = [] }: { guideSteps?: GuideStepData[] })
   // Le guide « How it works »
   const [guideOpen, setGuideOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const { unread, tabs } = useUnreadCount(pathname);
+  const { unread, tabs, tickets } = useUnreadCount(pathname);
 
   async function signOut() {
     setSigningOut(true);
@@ -54,6 +55,8 @@ export function BottomNav({ guideSteps = [] }: { guideSteps?: GuideStepData[] })
         <span className="relative">
           <Icon />
           {count > 0 && <Badge count={count} />}
+          {/* Tickets : mon solde, en doré */}
+          {tab.href === "/tickets" && tickets !== null && <TicketCount count={tickets} />}
         </span>
         {tab.label}
       </Link>
@@ -66,7 +69,8 @@ export function BottomNav({ guideSteps = [] }: { guideSteps?: GuideStepData[] })
       const Icon = tab.icon;
       return {
         key: tab.href,
-        label: tab.label,
+        // Téléphone : le solde est aussi dans la barre bleue du haut
+        label: tab.href === "/tickets" && tickets !== null ? `Tickets · ${tickets}` : tab.label,
         href: tab.href,
         icon: <Icon />,
         active: isActive(tab.href),
@@ -146,12 +150,19 @@ const MEMBERS_TAB = { href: "/members", label: "Members", icon: MembersIcon } as
 /** Le chat de groupe du club. */
 const GROUP_TAB = { href: "/group", label: "Messages", icon: GroupNavIcon } as const;
 
+/** Mes tickets : le solde, les abonnements et les packs à acheter. */
+const TICKETS_TAB = { href: "/tickets", label: "Tickets", icon: TicketNavIcon } as const;
+
+function TicketNavIcon() {
+  return <TicketIcon />;
+}
+
 /** « Take an English course » : le test de niveau, le parcours, les leçons et les vidéos. */
 const COURSE_TAB = { href: "/course", label: "Course", icon: CourseIcon } as const;
 
-/** Tous les menus, dans l'ordre (Course après Home ; Members et Group après Events). */
+/** Tous les menus, dans l'ordre (Course après Home ; Members, Group et Tickets après Events). */
 // Le menu « Course » reste caché tant que le cours n'est pas ouvert (voir COURSE_OPEN)
-const ALL_TABS = [TABS[0], ...(COURSE_OPEN ? [COURSE_TAB] : []), ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, ...TABS.slice(4)];
+const ALL_TABS = [TABS[0], ...(COURSE_OPEN ? [COURSE_TAB] : []), ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, TICKETS_TAB, ...TABS.slice(4)];
 
 function CourseIcon() {
   return (
@@ -185,6 +196,18 @@ function MembersIcon() {
   );
 }
 
+/** Le solde de tickets sur l'onglet Tickets (doré, toujours visible). */
+function TicketCount({ count }: { count: number }) {
+  return (
+    <span
+      aria-label={`${count} tickets`}
+      className="absolute -right-3 -top-2 flex min-w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#ffcf5a] to-[#f5a524] px-1 text-[9px] font-extrabold leading-4 text-[#2a1238] ring-2 ring-[#2a1238]"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 function Badge({ count }: { count: number }) {
   return (
     <span
@@ -203,9 +226,10 @@ function Badge({ count }: { count: number }) {
 /** Le menu et sa clé dans les pastilles (voir MEMBER_TAB_KINDS). */
 const TAB_KEY: Record<string, string> = { "/home": "home", "/calls": "calls", "/rooms": "rooms", "/events": "events", "/group": "messages" };
 
-function useUnreadCount(pathname: string): { unread: number; tabs: Record<string, number> } {
+function useUnreadCount(pathname: string): { unread: number; tabs: Record<string, number>; tickets: number | null } {
   const [unread, setUnread] = useState(0);
   const [tabs, setTabs] = useState<Record<string, number>>({});
+  const [tickets, setTickets] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -213,10 +237,13 @@ function useUnreadCount(pathname: string): { unread: number; tabs: Record<string
       try {
         const response = await fetch("/api/notifications/unread", { cache: "no-store" });
         if (!response.ok) return;
-        const data = (await response.json()) as { unread?: number; tabs?: Record<string, number> | null };
+        const data = (await response.json()) as { unread?: number; tabs?: Record<string, number> | null; tickets?: number | null };
         if (alive) {
           setUnread(data.unread ?? 0);
           setTabs(data.tabs ?? {});
+          setTickets(typeof data.tickets === "number" ? data.tickets : null);
+          // La pastille de la barre bleue du haut (téléphone) se met à jour aussi
+          if (typeof data.tickets === "number") window.dispatchEvent(new CustomEvent("tc:tickets", { detail: data.tickets }));
         }
       } catch {
         // Pas de réseau : on réessaie au prochain tour.
@@ -229,7 +256,7 @@ function useUnreadCount(pathname: string): { unread: number; tabs: Record<string
       clearInterval(timer);
     };
   }, [pathname]);
-  return { unread, tabs };
+  return { unread, tabs, tickets };
 }
 
 /* Icônes fines (traits blancs) */

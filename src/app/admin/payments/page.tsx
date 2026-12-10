@@ -8,6 +8,7 @@ import { formatAriary } from "@/lib/lessons-shared";
 import { asPayMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
 import { listPendingRooms } from "@/lib/private-rooms";
+import { listTicketOrders } from "@/lib/tickets";
 import { CheckIcon, WalletIcon } from "../admin-icons";
 import { AdminHeader, delay, EmptyState, Panel, StatTile, timeAgo } from "../admin-ui";
 import { PaymentList, type PaymentItem } from "./payment-list";
@@ -15,7 +16,8 @@ import { PaymentList, type PaymentItem } from "./payment-list";
 export const metadata: Metadata = { title: "Payments" };
 
 // Page /admin/payments : tous les paiements MVola des membres, à vérifier puis confirmer.
-// Leçons premium (confirmer ici ouvre le niveau), événements payants, salles privées (validées dans Rooms).
+// Tickets et abonnements (valider donne les tickets / l'abonnement), leçons premium,
+// événements payants, salles privées (validées dans Rooms).
 export default function AdminPaymentsPage() {
   return (
     <Suspense fallback={<p className="pt-20 text-center text-white/60">Loading...</p>}>
@@ -32,7 +34,8 @@ async function AdminPayments() {
   // Ce menu est ouvert : sa pastille disparaît
   await markAdminTabRead("payments");
 
-  const [courses, events, rooms] = await Promise.all([
+  const [orders, courses, events, rooms] = await Promise.all([
+    listTicketOrders(80),
     listCoursePayments(80),
     prisma.eventResponse.findMany({
       where: {
@@ -58,6 +61,22 @@ async function AdminPayments() {
   ]);
 
   const items: PaymentItem[] = [
+    ...orders.map((o) => ({
+      key: `tickets-${o.id}`,
+      kind: "tickets" as const,
+      status: o.status,
+      memberId: o.member.id,
+      memberName: o.member.name,
+      hasPhoto: o.member.hasPhoto,
+      context: o.label,
+      amountLabel: formatAriary(o.amount),
+      method: o.paymentMethod,
+      reference: o.paymentRef,
+      proofId: o.paymentProofId,
+      when: timeAgo(o.createdAt),
+      sortAt: o.createdAt.getTime(),
+      orderId: o.id,
+    })),
     ...courses.map((c) => ({
       key: `course-${c.id}`,
       kind: "course" as const,
@@ -112,14 +131,15 @@ async function AdminPayments() {
   const toCheck = items.filter((i) => i.status === "pending");
   const history = items.filter((i) => i.status !== "pending").slice(0, 60);
   const paidCourses = courses.filter((c) => c.status === "paid");
-  const lessonIncome = paidCourses.reduce((sum, c) => sum + c.amount, 0);
+  const paidOrders = orders.filter((o) => o.status === "paid");
+  const income = paidCourses.reduce((sum, c) => sum + c.amount, 0) + paidOrders.reduce((sum, o) => sum + o.amount, 0);
 
   return (
     <>
       <AdminHeader
         eyebrow="MVola"
         title="Payments"
-        subtitle="Check what members paid: premium lessons, paid events and private rooms. Confirm when you find the money."
+        subtitle="Check what members paid: tickets, plans, lessons, paid events and private rooms. Confirm when you find the money, or delete it."
       />
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -133,17 +153,17 @@ async function AdminPayments() {
           style={delay(80)}
         />
         <StatTile
-          label="Lessons unlocked"
-          value={paidCourses.length}
-          hint="Levels paid by members"
+          label="Tickets and plans"
+          value={paidOrders.length}
+          hint="Confirmed purchases"
           icon={<CheckIcon className="size-5" />}
           tone="from-emerald-500 to-emerald-600"
           style={delay(140)}
         />
         <StatTile
-          label="Lesson income"
-          value={formatAriary(lessonIncome)}
-          hint="Confirmed lesson payments"
+          label="Income"
+          value={formatAriary(income)}
+          hint="Confirmed tickets, plans and lessons"
           icon={<WalletIcon />}
           tone="from-accent to-brand"
           style={delay(200)}

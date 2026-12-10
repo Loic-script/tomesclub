@@ -138,10 +138,10 @@ export async function saveProfileFromForm(
   });
 
   // Le type : "member" est immédiat. Leader / Teacher restent en attente jusqu'à la validation.
-  // Un Class Member qui choisit "Member" reste Class Member (il a payé un niveau du cours).
+  // Un Class / Pro Member qui choisit "Member" garde son statut (il vient de son abonnement).
   const currentRole = before?.role ?? "member";
   const roleRequest = userType === "member" || userType === currentRole ? null : userType;
-  const memberRole = currentRole === "student" ? "student" : "member";
+  const memberRole = currentRole === "student" || currentRole === "pro" ? currentRole : "member";
   const roleData = userType === "member" ? { role: memberRole, roleRequest } : { roleRequest };
   const newRequest = roleRequest !== null && roleRequest !== before?.roleRequest;
 
@@ -194,10 +194,10 @@ export async function getProfileFormInitial(userId: string): Promise<ProfileForm
     languages: profile.languages,
     englishLevel: profile.englishLevel ?? "",
     interests: profile.interests,
-    // Class Member (valeur "member" du formulaire) : le choix s'affiche « Class Member » à la place de « Member »
-    userType: profile.roleRequest ?? (profile.role === "student" ? "member" : profile.role),
+    // Class / Pro Member (valeur "member" du formulaire) : le choix s'affiche « Class Member » ou « Pro Member »
+    userType: profile.roleRequest ?? (profile.role === "student" || profile.role === "pro" ? "member" : profile.role),
     userTypePending: Boolean(profile.roleRequest),
-    classMember: profile.role === "student",
+    memberLabel: profile.role === "student" ? "Class Member" : profile.role === "pro" ? "Pro Member" : null,
     photoUrl: profile.photoType ? `/api/profile/photo/${userId}?v=${profile.updatedAt.getTime()}` : null,
   };
 }

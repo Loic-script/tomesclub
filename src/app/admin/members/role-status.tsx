@@ -2,10 +2,11 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ROLES, userTypeLabel, type Role } from "@/lib/onboarding-options";
+import { MANUAL_ROLES, ROLES, userTypeLabel, type Role } from "@/lib/onboarding-options";
 import { acceptRoleAction, refuseRoleAction, setRoleAction } from "./actions";
 
-// Le statut d'un membre : Member, Class Member, Leader, Teacher.
+// Le statut d'un membre : Member, Class Member, Pro Member, Leader, Coach.
+// Class / Pro viennent d'un abonnement (bloc « Tickets » de la fiche) : le menu propose Member, Leader, Coach.
 // L'étiquette de couleur est un bouton : un clic ouvre un petit menu pour changer le statut
 // (le membre reçoit une notification). Si une demande Leader / Teacher attend : Accept / Refuse.
 
@@ -19,8 +20,14 @@ export const ROLE_META: Record<Role, { tone: string; ring: string; hint: string;
   student: {
     tone: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30",
     ring: "from-emerald-300 to-teal-600",
-    hint: "Paid for an English course level",
+    hint: "Class plan (30 days, 40 tickets)",
     icon: <path d="m2 9 10-5 10 5-10 5zM6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />,
+  },
+  pro: {
+    tone: "bg-amber-400/15 text-amber-200 ring-amber-300/35",
+    ring: "from-amber-300 to-orange-600",
+    hint: "Pro plan (30 days, 100 tickets)",
+    icon: <path d="M5 18h14M5 18l-1.5-9 5 3.5L12 6l3.5 6.5 5-3.5L19 18" />,
   },
   leader: {
     tone: "bg-accent/15 text-accent ring-accent/35",
@@ -31,7 +38,7 @@ export const ROLE_META: Record<Role, { tone: string; ring: string; hint: string;
   teacher: {
     tone: "bg-[#6d72ff]/20 text-[#c9cbff] ring-[#8b8fff]/35",
     ring: "from-[#8b8fff] to-[#4b4fd1]",
-    hint: "Teaches classes and events",
+    hint: "Coaches classes and events",
     icon: <path d="M3 5h18v11H3zM8 21l4-5 4 5M7 9h6M7 12h9" />,
   },
 };
@@ -139,7 +146,7 @@ export function StatusPicker({ userId, role, large = false }: { userId: string; 
           >
             <div className="anim-pop overflow-hidden rounded-2xl border border-white/15 bg-[#22102f]/95 p-1.5 text-white shadow-2xl shadow-black/60 backdrop-blur-xl">
               <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Change the status</p>
-              {ROLES.map((r) => {
+              {ROLES.filter((r) => (MANUAL_ROLES as readonly string[]).includes(r.value)).map((r) => {
                 const m = ROLE_META[r.value];
                 const on = r.value === shown;
                 return (
@@ -166,7 +173,7 @@ export function StatusPicker({ userId, role, large = false }: { userId: string; 
                   </button>
                 );
               })}
-              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] leading-snug text-white/40">The member gets a notification.</p>
+              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] leading-snug text-white/40">The member gets a notification. Class and Pro Member: give a plan in the Tickets box of the profile.</p>
             </div>
           </div>,
           document.body,

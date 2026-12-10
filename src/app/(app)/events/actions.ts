@@ -47,7 +47,7 @@ export async function registerToEvent(
 /** "Propose an event" (Leader / Teacher) : gratuit, l'admin doit l'accepter. */
 export async function proposeEventAction(_state: CreateEventState, formData: FormData): Promise<CreateEventState> {
   const user = await requireMember();
-  if (!(await canProposeEvents(user.id))) return { error: "Only Leaders and Teachers can propose an event." };
+  if (!(await canProposeEvents(user.id))) return { error: "Only Leaders and Coaches can propose an event." };
   formData.set("kind", "event");
   const input = await readEventForm(formData);
   if (typeof input === "string") return { error: input };

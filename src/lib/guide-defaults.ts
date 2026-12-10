@@ -85,12 +85,12 @@ export const DEFAULT_GUIDE: GuideStepData[] = [
   {
     icon: "user",
     title: "Your profile",
-    body: "Keep your profile up to date: photo, country, English level and languages. In your profile you can also choose which notifications you receive, and ask to become a Leader or a Teacher.",
+    body: "Keep your profile up to date: photo, country, English level and languages. In your profile you can also choose which notifications you receive, and ask to become a Leader or a Coach.",
   },
   {
     icon: "star",
-    title: "Leaders and Teachers",
-    body: "Everyone starts as a Member. To become a Leader or a Teacher, choose it in your profile: the admin must confirm it first. Then, on the Events page, you can propose your own event, free or paid. The admin checks it and publishes it. For a paid event, members pay the admin; you receive 60% of each payment and the admin keeps 40%. You see your earnings in My events. As a host, a Leader or Teacher can also remove a member from their room or event (tap People), or ban them so they can't come back.",
+    title: "Leaders and Coaches",
+    body: "Everyone starts as a Member. To become a Leader or a Coach, choose it in your profile: the admin must confirm it first. Then, on the Events page, you can propose your own event, free or paid. The admin checks it and publishes it. For a paid event, members pay the admin; you receive 60% of each payment and the admin keeps 40%. You see your earnings in My events. As a host, a Leader or Coach can also remove a member from their room or event (tap People), or ban them so they can't come back.",
   },
   {
     icon: "menu",
