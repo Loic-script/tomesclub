@@ -109,7 +109,7 @@ export async function saveProfileFromForm(
   const plan = String(formData.get("plan") ?? "member");
   if (plan !== "member" && !isPlanId(plan)) return "Please choose a valid plan.";
 
-  // --- Photo (facultative ; si absente, on garde l'ancienne) ---
+  // --- Photo (obligatoire à l'inscription, vérifiée plus bas ; si absente, on garde l'ancienne) ---
   let photo: Uint8Array<ArrayBuffer> | null = null;
   let photoType: string | null = null;
   const file = formData.get("photo");
@@ -138,8 +138,11 @@ export async function saveProfileFromForm(
   // Première fiche terminée = nouveau membre : on prévient l'admin (après l'écriture).
   const before = await prisma.profile.findUnique({
     where: { userId },
-    select: { completedAt: true },
+    select: { completedAt: true, photoType: true },
   });
+
+  // Inscription (fiche pas encore terminée) : la photo de profil est obligatoire
+  if (!before?.completedAt && !photo && !before?.photoType) return "Please add a profile photo to finish.";
 
   // Le paiement d'abord : s'il manque la référence, rien n'est enregistré et le membre corrige.
   if (isPlanId(plan)) {

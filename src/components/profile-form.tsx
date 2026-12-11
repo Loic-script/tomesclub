@@ -169,6 +169,8 @@ export function ProfileForm({
       }
       if (!englishLevel) return "Please choose your English level.";
     }
+    // Inscription : la photo de profil est obligatoire
+    if (index === 3 && mode !== "edit" && !photoPreview) return "Please add a profile photo to finish.";
     return null;
   }
 
@@ -252,12 +254,7 @@ export function ProfileForm({
 
   const isLastStep = step === STEPS.length - 1;
   const error = stepError ?? state.error;
-  const finishLabel =
-    mode === "edit"
-      ? "Save changes"
-      : photoFile
-        ? "Finish"
-        : "Finish without photo";
+  const finishLabel = mode === "edit" ? "Save changes" : "Finish";
 
   return (
     <div
@@ -658,7 +655,10 @@ export function ProfileForm({
                     if you want.
                   </>
                 ) : (
-                  "JPG, PNG or WebP, 3 MB maximum. You can also finish without a photo."
+                  <>
+                    <span className="font-semibold text-brand">A profile photo is required.</span> JPG, PNG or WebP, 3 MB
+                    maximum.
+                  </>
                 )}
               </p>
             </div>
