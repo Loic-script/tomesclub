@@ -44,7 +44,8 @@ async function CallsHome() {
       <PageHeader eyebrow="One-to-one" title="Calls" subtitle={`Ready to speak English, ${user.firstName}?`} />
 
       <div className="space-y-5">
-        <div className="anim-rise" style={delay(150)}>
+        {/* Téléphone : si le radar est en dernier, il touche le bas (on annule la marge de la colonne) */}
+        <div className={`anim-rise ${activeCalls.length === 0 ? "max-sm:-mb-4" : ""}`} style={delay(150)}>
           <RandomSearchCard
             me={{ id: user.id, name: `${user.firstName} ${myProfile?.lastName ?? ""}`.trim(), hasPhoto: Boolean(myProfile?.photoType) }}
             people={people}
