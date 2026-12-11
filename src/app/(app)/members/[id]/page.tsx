@@ -17,6 +17,7 @@ import { TicketChip } from "@/components/ticket-icon";
 import { requireMember } from "@/lib/session";
 import { memberBadge } from "@/lib/member-badges";
 import { StatusHex } from "@/components/status-hex";
+import { CallMemberButton } from "./call-button";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -159,19 +160,14 @@ async function MemberView({ params }: { params: Promise<{ id: string }> }) {
             />
           </div>
 
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <FollowButton
               memberId={member.id}
               following={member.following}
               followsMe={member.followsMe}
               size="lg"
             />
-            <Link
-              href="/calls"
-              className="neu-sm neu-btn rounded-full px-6 py-2.5 text-sm font-semibold text-white"
-            >
-              Call
-            </Link>
+            <CallMemberButton memberId={member.id} firstName={member.firstName} />
           </div>
         </GlassCard>
 

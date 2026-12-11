@@ -5,13 +5,14 @@ import { Suspense } from "react";
 import { delay, GlassCard, PageHeader } from "@/components/app-ui";
 import { listActiveCalls } from "@/lib/calls";
 import { listMembers, type MemberCard } from "@/lib/members";
+import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { MembersCallList } from "./members-call-list";
 import { RandomSearchCard } from "./random-search";
 
 export const metadata: Metadata = { title: "Calls" };
 
-// Page /calls : appeler un membre, ou se faire appeler par le hasard.
+// Page /calls : le radar « partenaire au hasard » et les appels en cours.
+// (Appeler un membre choisi : depuis la page Members ou sa fiche.)
 export default function CallsPage() {
   return (
     <Suspense fallback={<p className="pt-20 text-center text-white/60">Loading...</p>}>
@@ -24,16 +25,19 @@ async function CallsHome() {
   const user = await requireMember();
   // Ce menu est ouvert : sa pastille disparaît
   await markTabRead(user.id, "calls");
-  const [members, activeCalls] = await Promise.all([
+  const [members, activeCalls, myProfile] = await Promise.all([
     // Tout le monde (0 = pas de limite), avec "en ligne" et "je le suis".
     listMembers(user.id, 0),
     listActiveCalls(user.id),
+    prisma.profile.findUnique({ where: { userId: user.id }, select: { lastName: true, photoType: true } }),
   ]);
 
-  // La première carte : seulement les membres en ligne ou que je suis.
-  const nearby = members
-    .filter((member) => member.online || member.following)
-    .sort((a, b) => priority(a) - priority(b) || a.firstName.localeCompare(b.firstName));
+  // Les photos qui sortent sur le radar : en ligne et suivis d'abord, puis ceux qui ont une photo.
+  const people = [...members]
+    .sort((a, b) => priority(a) - priority(b) || Number(b.hasPhoto) - Number(a.hasPhoto) || a.firstName.localeCompare(b.firstName))
+    .slice(0, 7)
+    .map((member) => ({ id: member.id, name: `${member.firstName} ${member.lastName}`, hasPhoto: member.hasPhoto }));
+  const onlineCount = members.filter((member) => member.online).length;
 
   return (
     <>
@@ -41,7 +45,11 @@ async function CallsHome() {
 
       <div className="space-y-5">
         <div className="anim-rise" style={delay(150)}>
-          <RandomSearchCard />
+          <RandomSearchCard
+            me={{ id: user.id, name: `${user.firstName} ${myProfile?.lastName ?? ""}`.trim(), hasPhoto: Boolean(myProfile?.photoType) }}
+            people={people}
+            onlineCount={onlineCount}
+          />
         </div>
 
         {activeCalls.length > 0 && (
@@ -71,41 +79,18 @@ async function CallsHome() {
           </GlassCard>
         )}
 
-        <GlassCard className="anim-rise" style={delay(350)}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-white">Members</h2>
-            {/* Plus d'une ligne de membres : un lien vers la page Members */}
-            {nearby.length > 4 && (
-              <Link
-                href="/members"
-                className="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 hover:text-accent"
-              >
-                See all
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden>
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </Link>
-            )}
-          </div>
-          <p className="mb-2 text-sm text-white/60">
-            Online now and people you follow. Pick someone and start a video call.
-          </p>
-          <MembersCallList
-            members={nearby}
-            emptyText="Nobody online yet. Follow members to keep them here."
-          />
-        </GlassCard>
       </div>
     </>
   );
 }
 
 /**
- * L'ordre de la carte "Members" :
- * 0 = je le suis ET il est en ligne, 1 = en ligne, 2 = je le suis (hors ligne).
+ * L'ordre des photos du radar :
+ * 0 = je le suis ET il est en ligne, 1 = en ligne, 2 = je le suis (hors ligne), 3 = les autres.
  */
 function priority(member: MemberCard): number {
   if (member.following && member.online) return 0;
   if (member.online) return 1;
-  return 2;
+  if (member.following) return 2;
+  return 3;
 }

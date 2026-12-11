@@ -1,0 +1,42 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { startDirectCall } from "../../calls/actions";
+
+// Le bouton « Call » de la fiche d'un membre : l'appel vidéo part tout de suite.
+// (Celui qui appelle paie 1 ticket quand l'appel commence ; Member : 1 appel par jour.)
+export function CallMemberButton({ memberId, firstName }: { memberId: string; firstName: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function call() {
+    setError(null);
+    startTransition(async () => {
+      const result = await startDirectCall(memberId);
+      // Sans erreur, la page de l'appel s'ouvre déjà.
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={call}
+        disabled={pending}
+        title={`Call ${firstName} · 1 ticket`}
+        className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-brand px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.6 1.9Z" />
+        </svg>
+        {pending ? "Calling..." : "Call"}
+      </button>
+      {error && (
+        <p role="alert" className="basis-full text-center text-xs text-amber-300">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
