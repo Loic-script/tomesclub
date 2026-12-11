@@ -251,9 +251,13 @@ function useUnreadCount(pathname: string): { unread: number; tabs: Record<string
     };
     void load();
     const timer = setInterval(load, 30 * 1000);
+    // Des tickets viennent d'être dépensés (fenêtre « Use your tickets ») : on redemande le solde tout de suite
+    const reload = () => void load();
+    window.addEventListener("tc:refresh-tickets", reload);
     return () => {
       alive = false;
       clearInterval(timer);
+      window.removeEventListener("tc:refresh-tickets", reload);
     };
   }, [pathname]);
   return { unread, tabs, tickets };

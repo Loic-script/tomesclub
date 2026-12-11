@@ -1,8 +1,10 @@
 "use client";
 
 import { UiDice } from "@/components/ui-icons";
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
+import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { formatTickets } from "@/lib/tickets-shared";
 import { PayMethodLogo, PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
 import { PAY_METHOD_NAMES } from "@/lib/payment-methods";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -77,7 +79,10 @@ export function CreateRoomForm({
   privateMode = "locked",
   members = [],
   payment = null,
+  ticketCost = 0,
 }: {
+  /** Ce que coûte la salle en tickets (0 = gratuit, ex : admin). Plus que 0 : une fenêtre demande de confirmer. */
+  ticketCost?: number;
   /** Salle privée d'un Leader / Teacher : il paie l'admin avant (null = pas de paiement, ex : admin). */
   payment?: PaymentInfo | null;
   /** Qui peut ouvrir une salle privée (voir PrivateMode). */
@@ -120,6 +125,7 @@ export function CreateRoomForm({
               privateMode={privateMode}
               members={members}
               payment={payment}
+              ticketCost={ticketCost}
             />
           ) : (
             <ActivityPicker activities={activities} onPick={setActivity} />
@@ -174,6 +180,7 @@ function RoomOptions({
   privateMode,
   members,
   payment,
+  ticketCost,
 }: {
   payment: PaymentInfo | null;
   activity: RoomActivity;
@@ -183,7 +190,13 @@ function RoomOptions({
   error: string | null;
   privateMode: PrivateMode;
   members: InviteChoice[];
+  ticketCost: number;
 }) {
+  // Salle payante : « Open the room » ouvre d'abord la fenêtre de confirmation ;
+  // le formulaire part (et le ticket est retiré) seulement après « Open the room » dans la fenêtre.
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmed = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   const [category, setCategory] = useState(activity.categories[0]?.name ?? "");
   const [topic, setTopic] = useState("");
   const [format, setFormat] = useState(activity.formats[0] ?? "");
@@ -239,7 +252,19 @@ function RoomOptions({
   }
 
   return (
-    <form action={formAction} className="neu space-y-5 rounded-3xl p-5">
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={(event) => {
+        // Pas encore confirmé : on bloque l'envoi et on montre la fenêtre
+        if (ticketCost > 0 && !confirmed.current) {
+          event.preventDefault();
+          setConfirming(true);
+        }
+        confirmed.current = false;
+      }}
+      className="neu space-y-5 rounded-3xl p-5"
+    >
       <input type="hidden" name="activity" value={activity.key} />
       <input type="hidden" name="format" value={format} />
       <input type="hidden" name="duration" value={duration} />
@@ -707,10 +732,27 @@ function RoomOptions({
           ? scheduling ? "Scheduling..." : "Opening the room..."
           : visibility === "private" && privateMode === "approval"
             ? "Send to the admin for approval"
-            : scheduling && visibility === "public"
-              ? "Schedule the room · 1 ticket"
-              : "Open the room · 1 ticket"}
+            : `${scheduling && visibility === "public" ? "Schedule the room" : "Open the room"}${
+                ticketCost > 0 ? ` · ${formatTickets(ticketCost)}` : ""
+              }`}
       </button>
+      {confirming && (
+        <TicketConfirmDialog
+          kind={visibility === "private" ? "Private room" : "Room"}
+          title={scheduling && visibility === "public" ? "Schedule this room?" : "Open this room?"}
+          item={`${activity.name}${topic.trim() ? ` · ${topic.trim()}` : ""}`}
+          cost={ticketCost}
+          note="If the room can't open, your ticket comes back."
+          confirmLabel={scheduling && visibility === "public" ? "Schedule" : "Open the room"}
+          onConfirm={async () => {
+            // Le vrai envoi du formulaire (l'erreur éventuelle s'affiche au-dessus du bouton)
+            confirmed.current = true;
+            formRef.current?.requestSubmit();
+            return null;
+          }}
+          onClose={() => setConfirming(false)}
+        />
+      )}
       {/* L'autre bouton : programmer (ou revenir à « maintenant ») */}
       {visibility === "public" && (
         <button

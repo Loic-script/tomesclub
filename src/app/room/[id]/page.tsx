@@ -28,10 +28,11 @@ import {
   roomStartsLater,
 } from "@/lib/rooms";
 import { prisma } from "@/lib/prisma";
-import { payRoomJoin } from "@/lib/ticket-rules";
+import { roomJoinCheck } from "@/lib/ticket-rules";
 import { TicketIcon } from "@/components/ticket-icon";
 import { getCurrentUser, requireMember } from "@/lib/session";
 import { endRoomIfOver } from "./actions";
+import { RoomJoinConfirm } from "./join-confirm";
 
 export const metadata: Metadata = { title: "Room" };
 
@@ -198,21 +199,6 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
     );
   }
 
-  const [serverUrl, token] = await Promise.all([
-    getBrowserLiveKitUrl(),
-    createParticipantToken({
-      identity: user.id,
-      name: displayName(user, hosting),
-      metadata: JSON.stringify({ country: user.country, status: user.coach ? "Coach" : ((await memberBadge(user.id))?.text ?? null) }),
-      roomName: `${ROOM_PREFIX}${room.id}`,
-    }),
-  ]);
-
-  // Ce que la barre du haut affiche : l'activité, le thème, le temps restant.
-  const activity = await getActivity(room.activity);
-  // L hote (celui qui a ouvert la salle, ou le coach) montre les fichiers de l activite.
-  const isHost = hosting;
-  const files = isHost ? await listFilesForActivity(room.activity) : [];
   // La salle est pleine ? (Je peux revenir si j'y suis déjà, par exemple après un rechargement.)
   if (room.maxParticipants !== null) {
     const people = await listRoomPeople(room.id);
@@ -239,14 +225,18 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
   }
 
   // Salle publique : 1 ticket pour entrer (une seule fois par salle). L'hôte et l'admin ne paient pas.
+  // Pas encore payée : la fenêtre « Join this room? » ; le ticket part seulement après « Join the room ».
   if (!hosting && !room.isPrivate) {
-    const problem = await payRoomJoin(user.id, room.id, room.topic ?? room.name);
-    if (problem) {
+    const join = await roomJoinCheck(user.id, room.id);
+    if (!join.paid && !join.problem) {
+      return <RoomJoinConfirm roomId={room.id} title={room.topic ?? room.name} balance={join.balance} back={back} />;
+    }
+    if (!join.paid && join.problem) {
       return (
         <div className="m-auto max-w-sm px-6 text-center">
           <TicketIcon className="mx-auto size-10 text-amber-300" />
           <h1 className="mt-3 font-display text-2xl font-bold text-white">You need a ticket</h1>
-          <p className="mt-2 text-sm text-white/60">{problem}</p>
+          <p className="mt-2 text-sm text-white/60">{join.problem}</p>
           <div className="mt-6 flex justify-center gap-2">
             <Link href={back} className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-bold text-white">
               Back to rooms
@@ -259,6 +249,22 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
       );
     }
   }
+
+  const [serverUrl, token] = await Promise.all([
+    getBrowserLiveKitUrl(),
+    createParticipantToken({
+      identity: user.id,
+      name: displayName(user, hosting),
+      metadata: JSON.stringify({ country: user.country, status: user.coach ? "Coach" : ((await memberBadge(user.id))?.text ?? null) }),
+      roomName: `${ROOM_PREFIX}${room.id}`,
+    }),
+  ]);
+
+  // Ce que la barre du haut affiche : l'activité, le thème, le temps restant.
+  const activity = await getActivity(room.activity);
+  // L hote (celui qui a ouvert la salle, ou le coach) montre les fichiers de l activite.
+  const isHost = hosting;
+  const files = isHost ? await listFilesForActivity(room.activity) : [];
 
   // L'hôte Leader / Teacher (ou l'admin) peut retirer ou bannir des participants.
   const moderate = await canModerate("room", room.id, user);

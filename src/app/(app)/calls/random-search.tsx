@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
+import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { cancelRandomSearch, startRandomSearch } from "./actions";
 
 // La carte "partenaire au hasard", façon radar : ma photo au centre, des cercles autour.
@@ -37,6 +39,7 @@ export function RandomSearchCard({
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [confirming, setConfirming] = useState(false);
 
   // Pendant la recherche : on demande toutes les 2,5 s si un partenaire est arrivé.
   useEffect(() => {
@@ -66,18 +69,14 @@ export function RandomSearchCard({
     };
   }, [searching, router]);
 
-  function start() {
+  /** « Search a partner » (après la fenêtre de confirmation) : on entre dans la file. Rend une erreur, ou null. */
+  async function start(): Promise<string | null> {
     setMessage(null);
-    startTransition(async () => {
-      const result = await startRandomSearch();
-      if (result.error) {
-        setMessage(result.error);
-      } else if (result.callId) {
-        router.push(`/call/${result.callId}`);
-      } else {
-        setSearching(true);
-      }
-    });
+    const result = await startRandomSearch();
+    if (result.error) return result.error;
+    if (result.callId) router.push(`/call/${result.callId}`);
+    else setSearching(true);
+    return null;
   }
 
   function cancel() {
@@ -197,15 +196,29 @@ export function RandomSearchCard({
         <div className="mx-auto mt-3 max-w-xs">
           <button
             type="button"
-            onClick={start}
+            onClick={() => setConfirming(true)}
             disabled={pending}
             className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-brand px-5 py-3.5 text-[15px] font-extrabold text-white shadow-lg shadow-brand/40 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
           >
             <PhoneIcon />
-            {pending ? "Searching..." : "Search a partner"}
+            Search a partner
           </button>
           <p className="mt-2 text-xs text-white/45">The caller pays 1 ticket when the call starts.</p>
         </div>
+      )}
+
+      {/* Avant de chercher : la fenêtre de confirmation (le ticket part quand l'appel commence) */}
+      {confirming && (
+        <TicketConfirmDialog
+          kind="Random video call"
+          title="Search a partner?"
+          item="A surprise member of the club"
+          cost={TICKET_COSTS.call}
+          note="You pay only when a partner is found and the call starts. No call, no ticket."
+          confirmLabel="Search"
+          onConfirm={start}
+          onClose={() => setConfirming(false)}
+        />
       )}
 
       <p aria-live="polite" className="mt-3 text-center text-sm text-amber-300 empty:hidden">

@@ -2,12 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { EventDetailsSheet, type EventDetails } from "./event-details-sheet";
 import { registerToEvent } from "./actions";
 
 // Le bouton "Register" d'un événement.
 // Inscrit : une carte "You are registered" + (événement payant) le statut du paiement.
-// Événement payant : 3 tickets, pris à l'inscription (rendus si on annule avant le direct).
+// Événement payant : 3 tickets, pris seulement après la fenêtre de confirmation
+// (rendus si on annule avant le direct).
 export function RegisterButton({
   eventId,
   registered,
@@ -28,6 +31,8 @@ export function RegisterButton({
   const [current, setCurrent] = useState(registered);
   const [pending, startTransition] = useTransition();
   const [showing, setShowing] = useState(false);
+  // Événement payant : la fenêtre « Register for this event? » avant de prendre les tickets
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function set(on: boolean) {
@@ -43,10 +48,11 @@ export function RegisterButton({
     });
   }
 
-  /** Register : un événement payant prend ses tickets tout de suite. */
+  /** Register : un événement payant demande d'abord de confirmer (les tickets partent après). */
   function register() {
     setShowing(false);
-    set(true);
+    if (payment) setConfirming(true);
+    else set(true);
   }
 
   if (current) {
@@ -138,6 +144,26 @@ export function RegisterButton({
         <p className="mb-2 rounded-xl bg-red-500/15 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30">
           {error}
         </p>
+      )}
+      {/* Événement payant : on confirme, puis les tickets sont retirés */}
+      {confirming && payment && (
+        <TicketConfirmDialog
+          kind="Event"
+          title="Register for this event?"
+          item={details?.title ?? "This event"}
+          cost={TICKET_COSTS.event}
+          note="If you cancel before the live starts, your tickets come back."
+          confirmLabel="Register"
+          onConfirm={async () => {
+            const problem = await registerToEvent(eventId, true);
+            if (!problem) {
+              setCurrent(true);
+              router.refresh();
+            }
+            return problem;
+          }}
+          onClose={() => setConfirming(false)}
+        />
       )}
       {/* Les détails (description complète), puis on confirme l'inscription */}
       {showing && details && (

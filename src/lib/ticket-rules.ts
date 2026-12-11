@@ -14,6 +14,7 @@ import { addTickets, countSpentToday, getWallet, spendTickets } from "@/lib/tick
 //  - appeler (au hasard ou un membre choisi) : 1 ticket pour celui qui appelle, quand l'appel commence vraiment ;
 //    Member : 1 appel par jour ; la personne appelée ne paie rien ;
 //  - événement payant : 3 tickets à l'inscription, rendus si on se désinscrit avant le direct.
+// Avant chaque dépense, le membre confirme dans la fenêtre « Use your tickets » (TicketConfirmDialog).
 // Les leçons ne se paient pas en tickets (paiement MVola / Orange Money comme avant).
 
 /** Abonné (Class / Pro), et rôle Leader / Coach. */
@@ -63,15 +64,32 @@ export async function refundRoomCreate(userId: string, label: string): Promise<v
   await addTickets(userId, TICKET_COSTS.roomCreate, "refund", { label: `Room not opened · ${label}` });
 }
 
+/**
+ * Entrer dans une salle publique, SANS payer : déjà payée ? sinon, ce qui bloque (ou null) et mon solde.
+ * (La page de la salle s'en sert pour montrer la fenêtre « Join this room? » avant de payer.)
+ */
+export async function roomJoinCheck(
+  userId: string,
+  roomId: string,
+): Promise<{ paid: boolean; problem: string | null; balance: number }> {
+  const [paid, { wallet, subscribed }] = await Promise.all([alreadyPaid(userId, "room-join", roomId), memberRights(userId)]);
+  const balance = wallet?.total ?? 0;
+  if (paid) return { paid: true, problem: null, balance };
+  if (!subscribed && (await countSpentToday(userId, ["room-join"])) >= MEMBER_DAILY_ROOM_JOINS) {
+    return {
+      paid: false,
+      problem: `Members can join ${MEMBER_DAILY_ROOM_JOINS} rooms a day. Come back tomorrow, or get Class Member or Pro Member on the Tickets page.`,
+      balance,
+    };
+  }
+  return { paid: false, problem: missing(balance, TICKET_COSTS.roomJoin), balance };
+}
+
 /** Entrer dans une salle publique (pas l'hôte) : 1 ticket, une seule fois par salle. Rend une erreur, ou null. */
 export async function payRoomJoin(userId: string, roomId: string, label: string): Promise<string | null> {
-  if (await alreadyPaid(userId, "room-join", roomId)) return null;
-  const { wallet, subscribed } = await memberRights(userId);
-  if (!subscribed && (await countSpentToday(userId, ["room-join"])) >= MEMBER_DAILY_ROOM_JOINS) {
-    return `Members can join ${MEMBER_DAILY_ROOM_JOINS} rooms a day. Come back tomorrow, or get Class Member or Pro Member on the Tickets page.`;
-  }
-  const lack = missing(wallet?.total ?? 0, TICKET_COSTS.roomJoin);
-  if (lack) return lack;
+  const check = await roomJoinCheck(userId, roomId);
+  if (check.paid) return null;
+  if (check.problem) return check.problem;
   return spendTickets(userId, TICKET_COSTS.roomJoin, "room-join", { refId: roomId, label: `Room · ${label}` });
 }
 

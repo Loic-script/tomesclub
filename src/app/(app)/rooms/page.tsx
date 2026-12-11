@@ -2,6 +2,7 @@ import { UiCalendar } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
 import { canCreateRooms } from "@/lib/ticket-rules";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { TicketIcon } from "@/components/ticket-icon";
 import { listInvitableMembers, privateModeFor } from "@/lib/private-rooms";
 import { ActivityIcon } from "@/components/activity-icon";
@@ -71,7 +72,12 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
 
         <div className="anim-rise" style={delay(150)}>
           {canCreate ? (
-            <CreateRoomForm activities={activities} privateMode={privateMode} members={members} />
+            <CreateRoomForm
+              activities={activities}
+              privateMode={privateMode}
+              members={members}
+              ticketCost={TICKET_COSTS.roomCreate}
+            />
           ) : (
             // Member : il rejoint les salles ; pour en créer, il faut un abonnement
             <Link
