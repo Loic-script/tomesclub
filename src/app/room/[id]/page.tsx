@@ -29,7 +29,9 @@ import {
 } from "@/lib/rooms";
 import { prisma } from "@/lib/prisma";
 import { roomJoinCheck } from "@/lib/ticket-rules";
+import { formatTickets, MEMBER_DAILY_ROOM_JOINS, TICKET_COSTS } from "@/lib/tickets-shared";
 import { TicketIcon } from "@/components/ticket-icon";
+import { PlanUpsell } from "@/components/plan-upsell";
 import { getCurrentUser, requireMember } from "@/lib/session";
 import { endRoomIfOver } from "./actions";
 import { RoomJoinConfirm } from "./join-confirm";
@@ -232,19 +234,32 @@ async function Room({ roomId, asAdmin }: { roomId: string; asAdmin: boolean }) {
       return <RoomJoinConfirm roomId={room.id} title={room.topic ?? room.name} balance={join.balance} back={back} />;
     }
     if (!join.paid && join.problem) {
+      // Assez de tickets mais bloqué : c'est la limite du jour des Members
+      const dailyLimit = join.balance >= TICKET_COSTS.roomJoin;
       return (
-        <div className="m-auto max-w-sm px-6 text-center">
-          <TicketIcon className="mx-auto size-10 text-amber-300" />
-          <h1 className="mt-3 font-display text-2xl font-bold text-white">You need a ticket</h1>
-          <p className="mt-2 text-sm text-white/60">{join.problem}</p>
-          <div className="mt-6 flex justify-center gap-2">
-            <Link href={back} className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-bold text-white">
-              Back to rooms
-            </Link>
-            <Link href="/tickets" className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white">
-              Get tickets
-            </Link>
-          </div>
+        <div className="m-auto w-full max-w-sm px-5">
+          <h1 className="sr-only">{dailyLimit ? "Daily room limit reached" : "You need a ticket"}</h1>
+          {dailyLimit ? (
+            <PlanUpsell
+              icon={<UiDoor className="size-6" />}
+              plans={["class", "pro"]}
+              title="You used your rooms for today"
+              text={`Members join ${MEMBER_DAILY_ROOM_JOINS} rooms a day. Come back tomorrow, or get Class or Pro: no daily limit.`}
+              footnote="Your plan: Member"
+            />
+          ) : (
+            <PlanUpsell
+              icon={<TicketIcon className="size-6" />}
+              eyebrow="Tickets"
+              title="You need a ticket"
+              text={`This room costs ${formatTickets(TICKET_COSTS.roomJoin)}. You have ${formatTickets(join.balance)}.`}
+              footnote="Bought tickets never expire"
+              cta="Get tickets"
+            />
+          )}
+          <Link href={back} className="mt-5 block text-center text-sm font-semibold text-white/55 transition hover:text-white">
+            Back to rooms
+          </Link>
         </div>
       );
     }

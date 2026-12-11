@@ -35,6 +35,10 @@ export const sideNotches = (radius = 8): CSSProperties => notches("0 50%", "100%
 /** Les encoches à gauche et à droite, à une hauteur précise (y en pixels) : la ligne de découpe d'une carte. */
 export const edgeNotches = (y: number, radius = 10): CSSProperties => notches(`0 ${y}px`, `100% ${y}px`, radius);
 
+/** Les encoches à gauche et à droite, à `height` pixels du bas : la découpe d'un talon en bas de carte. */
+export const bottomStubNotches = (height: number, radius = 10): CSSProperties =>
+  notches(`0 calc(100% - ${height}px)`, `100% calc(100% - ${height}px)`, radius);
+
 /** Le nombre de tickets d'un membre, en petite pastille dorée (profils : tout le monde le voit). */
 export function TicketChip({ count }: { count: number }) {
   return (

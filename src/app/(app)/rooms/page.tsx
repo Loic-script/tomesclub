@@ -2,8 +2,9 @@ import { UiCalendar } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
 import { canCreateRooms } from "@/lib/ticket-rules";
-import { TICKET_COSTS } from "@/lib/tickets-shared";
+import { formatTickets, MEMBER_DAILY_ROOM_JOINS, TICKET_COSTS } from "@/lib/tickets-shared";
 import { TicketIcon } from "@/components/ticket-icon";
+import { PlanUpsell } from "@/components/plan-upsell";
 import { listInvitableMembers, privateModeFor } from "@/lib/private-rooms";
 import { ActivityIcon } from "@/components/activity-icon";
 import Link from "next/link";
@@ -80,19 +81,14 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
             />
           ) : (
             // Member : il rejoint les salles ; pour en créer, il faut un abonnement
-            <Link
-              href="/tickets"
-              className="neu flex items-center gap-3 rounded-[1.6rem] px-5 py-4 text-left transition hover:brightness-110"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-300/15 text-amber-200">
-                <TicketIcon className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-white">Create your own rooms</span>
-                <span className="block text-xs text-white/55">For Class Member and Pro Member · 1 ticket per room</span>
-              </span>
-              <span className="shrink-0 text-sm font-bold text-accent">See plans</span>
-            </Link>
+            <PlanUpsell
+              icon={<HostIcon />}
+              plans={["class", "pro"]}
+              title="Create your own rooms"
+              text="Choose the activity, the theme and the level. You host, the others join."
+              ticketNote={`${formatTickets(TICKET_COSTS.roomCreate)} per room`}
+              footnote={`Member: join ${MEMBER_DAILY_ROOM_JOINS} rooms a day`}
+            />
           )}
         </div>
 
@@ -311,6 +307,18 @@ function LockIcon() {
     >
       <rect x="5" y="11" width="14" height="10" rx="2.5" />
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+/** L'hôte et son groupe : une grande tête devant, deux petites derrière (créer sa salle). */
+function HostIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M4.2 11.8a2.6 2.6 0 1 1 1.8-4.6M19.8 11.8a2.6 2.6 0 1 0-1.8-4.6" />
+      <path d="M1.8 17.5a4.4 4.4 0 0 1 2.6-3.4M22.2 17.5a4.4 4.4 0 0 0-2.6-3.4" />
     </svg>
   );
 }
