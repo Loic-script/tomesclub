@@ -91,18 +91,19 @@ export function RandomSearchCard({
   const pins = people.slice(0, SPOTS.length);
 
   return (
-    <section className="relative isolate overflow-hidden rounded-[2rem] bg-[radial-gradient(120%_90%_at_50%_45%,#5a1a6e_0%,#3a1250_45%,#25102f_100%)] px-4 pb-6 pt-5 text-center shadow-[0_30px_60px_-30px_rgba(0,0,0,0.85)] ring-1 ring-white/10 sm:px-6">
+    <section className="relative isolate overflow-hidden rounded-[2rem] bg-[radial-gradient(120%_90%_at_50%_45%,#5a1a6e_0%,#3a1250_45%,#25102f_100%)] px-4 pb-6 pt-5 text-center shadow-[0_30px_60px_-30px_rgba(0,0,0,0.85)] ring-1 ring-white/10 max-sm:-mx-4 max-sm:rounded-none max-sm:px-0 max-sm:ring-0 sm:px-6">
+      {/* Téléphone : la carte touche les bords de l'écran (pas de marge, pas d'espace) */}
       {/* Le titre */}
       <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.3em] text-accent">Random video call</p>
       <h2 className="mt-1 font-display text-2xl font-extrabold text-white">Meet a new partner</h2>
-      <p className="mt-0.5 text-sm text-white/60">
+      <p className="mt-0.5 px-4 text-sm text-white/60 sm:px-0">
         {onlineCount > 0
           ? `${onlineCount} ${onlineCount === 1 ? "member" : "members"} online now`
           : "Practice English with a surprise member of the club"}
       </p>
 
       {/* Le radar */}
-      <div className="relative mx-auto mt-4 aspect-square w-full max-w-[19rem]">
+      <div className="relative mx-auto mt-4 aspect-square w-full max-w-[19rem] max-sm:max-w-none">
         {/* Des petits points, comme une carte du monde vue de loin */}
         <span
           aria-hidden
