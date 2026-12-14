@@ -63,6 +63,10 @@ model User {
   ticketOrders  TicketOrder[]
   ticketMoves   TicketMove[]
 
+  // Storytelling (podcast) : mes histoires audio, et mes réactions
+  stories        Story[]
+  storyReactions StoryReaction[]
+
   // Abonnements : les membres que je suis, et ceux qui me suivent
   following Follow[] @relation("Following")
   followers Follow[] @relation("Followers")
@@ -792,4 +796,53 @@ model TicketMove {
   @@index([userId, createdAt])
   @@index([userId, reason, createdAt])
   @@map("ticket_move")
+}
+
+// ===================================================================
+// Storytelling (menu « Podcast ») : des histoires audio des membres
+// ===================================================================
+
+/// Une histoire audio publiée par un membre (enregistrée dans l app, ou un fichier envoyé).
+model Story {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  /// ex : audio/mp4, audio/webm, audio/mpeg
+  mime        String
+  size        Int
+  durationSec Int
+  /// Le dessin du son : une lettre (0-9, a-z) par barre, 0 = silence, z = fort
+  peaks       String
+  createdAt   DateTime        @default(now())
+  audio       StoryAudio?
+  reactions   StoryReaction[]
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("story")
+}
+
+/// Le son lui-même, à part : la liste des histoires ne charge jamais ces octets.
+/// Dans la base (pas sur le disque) : il reste là après un nouveau déploiement.
+model StoryAudio {
+  storyId String @id
+  story   Story  @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  data    Bytes
+
+  @@map("story_audio")
+}
+
+/// La réaction d un membre à une histoire (like, love, clap, fire). Une seule par personne et par histoire.
+model StoryReaction {
+  storyId   String
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@id([storyId, userId])
+  @@index([userId])
+  @@map("story_reaction")
 }

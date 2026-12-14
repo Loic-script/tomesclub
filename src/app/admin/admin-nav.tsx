@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SideRail, type RailItem } from "@/components/side-rail";
 import { adminSignOut } from "../(auth)/admin/login/actions";
-import { BellIcon, BookIcon, CalendarIcon, ChatIcon, GridIcon, LogoutIcon, RoomIcon, UsersIcon, WalletIcon, ClockIcon } from "./admin-icons";
+import { BellIcon, BookIcon, CalendarIcon, ChatIcon, GridIcon, LogoutIcon, MicIcon, RoomIcon, UsersIcon, WalletIcon, ClockIcon } from "./admin-icons";
 
 /** Les pastilles : notifications pas lues + messages pas lus. */
 export type AdminBadges = {
@@ -17,6 +17,7 @@ export type AdminBadges = {
   events: number;
   payments: number;
   schedule: number;
+  stories: number;
 };
 
 // Les onglets de l'espace admin : barre latérale (ordinateur) ou barre du bas (téléphone),
@@ -26,6 +27,7 @@ const TABS = [
   { href: "/admin/members", label: "Members", icon: UsersIcon, exact: false, badge: "members", group: "Club" },
   { href: "/admin/rooms", label: "Rooms", icon: RoomIcon, exact: false, badge: "rooms", group: "Club" },
   { href: "/admin/events", label: "Events", icon: CalendarIcon, exact: false, badge: "events", group: "Club" },
+  { href: "/admin/stories", label: "Podcast", icon: MicIcon, exact: false, badge: "stories", group: "Club" },
   { href: "/admin/messages", label: "Messages", icon: ChatIcon, exact: false, badge: "messages", group: "Talk" },
   { href: "/admin/notifications", label: "Inbox", icon: BellIcon, exact: false, badge: "inbox", group: "Talk" },
   { href: "/admin/schedule", label: "Schedule", icon: ClockIcon, exact: false, badge: "schedule", group: "Website & payments" },
@@ -174,7 +176,7 @@ export function AdminBottomLinks({ badges }: { badges: AdminBadges }) {
 
   return (
     <>
-      {/* Tablette : 9 onglets + Log out, assez de place pour chaque nom (rien ne dépasse) */}
+      {/* Tablette : 10 onglets + Log out, assez de place pour chaque nom (rien ne dépasse) */}
       <div className="admin-bottom-nav fixed inset-x-3 bottom-4 z-40 mx-auto max-w-3xl max-sm:hidden lg:hidden">
         <nav aria-label="Admin sections" className="neu nav-glass rounded-full p-1.5">
           <ul className="flex items-center">

@@ -680,3 +680,16 @@ html.admin-chat-open .admin-bottom-nav {
   .radar-ripple, .radar-sweep, .pin-float, .radar-dots::after { animation: none; }
   .pin-pop { animation-duration: 1ms; }
 }
+
+/* Podcast : les barres de l'onde montent et descendent doucement, comme une voix (décalage : --i). */
+.pod-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pod-bar 1.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -170ms);
+}
+@keyframes pod-bar {
+  from { transform: scaleY(0.55); }
+  to { transform: scaleY(1.06); }
+}
+@media (prefers-reduced-motion: reduce) { .pod-bar { animation: none; } }

@@ -49,6 +49,7 @@ const KIND_LABEL: Record<string, string> = {
   call: "Call",
   message: "Message",
   role: "Request",
+  story: "Podcast",
 };
 
 async function Inbox() {

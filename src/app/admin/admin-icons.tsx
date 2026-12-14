@@ -81,6 +81,16 @@ export function PhoneIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+/** Le micro : les histoires du podcast. */
+export function MicIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+      <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7M11 6h2M11 9h2" />
+    </svg>
+  );
+}
+
 export function RoomIcon({ className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
@@ -201,6 +211,7 @@ export function KindIcon({ kind, className = "size-5" }: { kind: string; classNa
   if (kind === "role") return <UserPlusIcon className={className} />;
   if (kind === "payment") return <WalletIcon className={className} />;
   if (kind === "booking") return <ClockIcon className={className} />;
+  if (kind === "story") return <MicIcon className={className} />;
   return <MegaphoneIcon className={className} />;
 }
 
@@ -218,6 +229,7 @@ const KIND_TONES: Record<string, string> = {
   call: "from-cyan-500 to-cyan-600", // appel
   payment: "from-yellow-500 to-amber-600", // paiement MVola (leçons)
   booking: "from-teal-500 to-teal-600", // réservation sur le site (emploi du temps)
+  story: "from-fuchsia-500 to-fuchsia-600", // histoire du podcast
 };
 
 export function kindTone(kind: string): string {

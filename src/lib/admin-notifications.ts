@@ -5,7 +5,7 @@ import { pushToAdmin } from "@/lib/push";
 // Les notifications de l'admin : ce qui se passe dans le club.
 // (Une seule personne admin : pas besoin de destinataire.)
 
-export type AdminNotificationKind = "signup" | "member" | "room" | "event" | "call" | "message" | "role" | "payment" | "booking";
+export type AdminNotificationKind = "signup" | "member" | "room" | "event" | "call" | "message" | "role" | "payment" | "booking" | "story";
 
 export type AdminNotificationItem = {
   id: string;
@@ -96,6 +96,7 @@ export const ADMIN_TAB_KINDS = {
   events: ["event"],
   payments: ["payment"],
   schedule: ["booking"],
+  stories: ["story"],
 } as const;
 
 /** Les notifications pas lues de chaque menu de l'admin. */
@@ -114,6 +115,7 @@ export async function countAdminUnreadByTab(): Promise<Record<keyof typeof ADMIN
     events: sum(ADMIN_TAB_KINDS.events),
     payments: sum(ADMIN_TAB_KINDS.payments),
     schedule: sum(ADMIN_TAB_KINDS.schedule),
+    stories: sum(ADMIN_TAB_KINDS.stories),
   };
 }
 

@@ -6,7 +6,7 @@ import { pushToUsers } from "@/lib/push";
 
 /** Les sortes de notifications. */
 export type NotificationKind =
-  "call" | "follow" | "room" | "event" | "announcement";
+  "call" | "follow" | "room" | "event" | "announcement" | "story";
 
 /** Les quatre réglages que le membre peut allumer ou éteindre. */
 export type NotificationSetting =
@@ -30,7 +30,8 @@ export type MemberNotification = {
 /** Le réglage du profil qui autorise (ou non) cette sorte de notification. */
 function preferenceField(kind: NotificationKind): NotificationSetting {
   if (kind === "call") return "notifyCalls";
-  if (kind === "follow") return "notifyFollows";
+  // Une histoire (podcast) : envoyée à ceux qui suivent le membre, donc le même réglage
+  if (kind === "follow" || kind === "story") return "notifyFollows";
   if (kind === "room") return "notifyRooms";
   return "notifyEvents"; // "event" et "announcement"
 }
@@ -201,6 +202,7 @@ export const MEMBER_TAB_KINDS = {
   calls: ["call"],
   rooms: ["room"],
   events: ["event", "announcement"],
+  storytelling: ["story"],
 } as const;
 
 /** Les notifications pas lues de chaque menu (pour les pastilles de la barre du bas). */
@@ -220,6 +222,7 @@ export async function countUnreadByTab(
     calls: sum(MEMBER_TAB_KINDS.calls),
     rooms: sum(MEMBER_TAB_KINDS.rooms),
     events: sum(MEMBER_TAB_KINDS.events),
+    storytelling: sum(MEMBER_TAB_KINDS.storytelling),
   };
 }
 

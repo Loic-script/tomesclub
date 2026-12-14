@@ -142,7 +142,7 @@ function GuideTab({ onClick }: { onClick: () => void }) {
 
 /** Le style commun des boutons de la barre. */
 const ITEM =
-  "flex flex-col items-center gap-0.5 rounded-full px-2 py-2 text-[11px] font-semibold leading-tight transition-all duration-300";
+  "flex flex-col items-center gap-0.5 rounded-full px-2 py-2 text-[11px] max-md:px-1 font-semibold leading-tight transition-all duration-300";
 
 /** La liste des membres. */
 const MEMBERS_TAB = { href: "/members", label: "Members", icon: MembersIcon } as const;
@@ -160,9 +160,12 @@ function TicketNavIcon() {
 /** « Take an English course » : le test de niveau, le parcours, les leçons et les vidéos. */
 const COURSE_TAB = { href: "/course", label: "Course", icon: CourseIcon } as const;
 
-/** Tous les menus, dans l'ordre (Course après Home ; Members, Group et Tickets après Events). */
+/** Le podcast du club : les histoires audio des membres (page Storytelling). */
+const PODCAST_TAB = { href: "/storytelling", label: "Podcast", icon: MicIcon } as const;
+
+/** Tous les menus, dans l'ordre (Course après Home ; Podcast après Rooms ; Members, Group et Tickets après Events). */
 // Le menu « Course » reste caché tant que le cours n'est pas ouvert (voir COURSE_OPEN)
-const ALL_TABS = [TABS[0], ...(COURSE_OPEN ? [COURSE_TAB] : []), ...TABS.slice(1, 4), MEMBERS_TAB, GROUP_TAB, TICKETS_TAB, ...TABS.slice(4)];
+const ALL_TABS = [TABS[0], ...(COURSE_OPEN ? [COURSE_TAB] : []), ...TABS.slice(1, 3), PODCAST_TAB, TABS[3], MEMBERS_TAB, GROUP_TAB, TICKETS_TAB, ...TABS.slice(4)];
 
 function CourseIcon() {
   return (
@@ -170,6 +173,15 @@ function CourseIcon() {
       <path d="m2 9 10-5 10 5-10 5z" />
       <path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
       <path d="M22 9v6" />
+    </svg>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+      <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7M11 6h2M11 9h2" />
     </svg>
   );
 }
@@ -224,7 +236,7 @@ function Badge({ count }: { count: number }) {
  * et toutes les 30 secondes (seulement si l onglet est visible).
  */
 /** Le menu et sa clé dans les pastilles (voir MEMBER_TAB_KINDS). */
-const TAB_KEY: Record<string, string> = { "/home": "home", "/calls": "calls", "/rooms": "rooms", "/events": "events", "/group": "messages" };
+const TAB_KEY: Record<string, string> = { "/home": "home", "/calls": "calls", "/rooms": "rooms", "/events": "events", "/storytelling": "storytelling", "/group": "messages" };
 
 function useUnreadCount(pathname: string): { unread: number; tabs: Record<string, number>; tickets: number | null } {
   const [unread, setUnread] = useState(0);

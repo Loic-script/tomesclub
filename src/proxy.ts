@@ -17,6 +17,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Toutes les pages, sauf les fichiers internes de Next.js (déjà servis après la redirection).
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  // Toutes les pages, sauf les fichiers internes de Next.js (déjà servis après la redirection),
+  // et l'envoi des histoires audio : ce qui passe par ici est coupé à 10 Mo par Next.js (proxyClientMaxBodySize).
+  matcher: ["/((?!_next/static|_next/image|api/stories).*)"],
 };

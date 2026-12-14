@@ -25,6 +25,8 @@ import { requireMember } from "@/lib/session";
 import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, type Level } from "@/lib/placement-shared";
 import { COURSE_OPEN } from "@/lib/course-access";
+import { countStories } from "@/lib/stories";
+import { PodcastArt, PodcastBadge } from "@/components/podcast-art";
 import Image from "next/image";
 
 export const metadata: Metadata = { title: "Home" };
@@ -68,6 +70,8 @@ async function loadHome(userId: string) {
     prisma.profile.count({ where: { completedAt: { not: null } } }),
     // Mon dernier test de niveau (la tuile « Take an English course »)
     latestPlacement(userId),
+    // Les histoires du podcast
+    countStories(),
   ]);
 }
 
@@ -75,7 +79,7 @@ async function HomeDashboard() {
   const user = await requireMember();
   // Ce menu est ouvert : sa pastille disparaît
   await markTabRead(user.id, "home");
-  const [[profile, activeCalls, rooms, nextEvents, upcomingCount, membersCount, placement], unread, guideSteps, firstVisit] =
+  const [[profile, activeCalls, rooms, nextEvents, upcomingCount, membersCount, placement, storiesCount], unread, guideSteps, firstVisit] =
     await Promise.all([loadHome(user.id), countUnread(user.id), getGuideSteps(), shouldShowGuide(user.id)]);
   // Mes inscriptions aux prochains événements (pour le bouton Register), et le numéro MVola de l'admin
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
@@ -232,6 +236,8 @@ async function HomeDashboard() {
         <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5 [grid-auto-flow:dense]">
           {/* Le cours d'anglais : une tuile unique, avec le drapeau en couverture */}
           <CourseTile level={placement?.level ?? null} locked={!COURSE_OPEN} />
+          {/* Le podcast : une grande tuile claire, avec le micro et son onde */}
+          <PodcastTile count={storiesCount} />
           <Tile
             href="/calls"
             title="Calls"
@@ -468,6 +474,38 @@ function CourseTileContent({ level, locked }: { level: Level | null; locked: boo
       {/* Verrouillée : un voile sombre par-dessus tout */}
       {locked && <span aria-hidden className="pointer-events-none absolute inset-0 bg-black/25" />}
     </>
+  );
+}
+
+/**
+ * La tuile « Podcast » : la seule tuile claire de l'accueil. Le micro à gauche, son onde qui file
+ * jusqu'au bord droit, et le nom en grandes lettres espacées, comme une affiche d'émission.
+ */
+function PodcastTile({ count }: { count: number }) {
+  return (
+    <Link
+      href="/storytelling"
+      style={delay(160)}
+      className="anim-rise group relative isolate col-span-2 row-span-2 flex flex-col overflow-hidden rounded-[1.75rem] bg-[radial-gradient(110%_100%_at_15%_10%,#fffaf6_0%,var(--color-cream)_55%,#ffd9c0_100%)] p-4 text-[#2a1238] shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)] outline-none transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_34px_60px_-20px_rgba(0,0,0,0.95)] focus-visible:ring-4 focus-visible:ring-accent active:scale-[0.98]"
+    >
+      <PodcastArt mic="left" className="absolute inset-x-0 top-6 -z-10 h-40 w-full" />
+      <PodcastBadge className="self-end" />
+
+      <span className="mt-auto flex items-end justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block font-display text-[1.7rem] font-extrabold uppercase leading-none tracking-[0.26em]! min-[380px]:text-[2rem]">Podcast</span>
+          <span className="mt-2 block text-xs font-bold uppercase leading-none tracking-[0.5em] text-brand">Storytelling</span>
+          <span className="mt-2 block text-[13px] font-semibold leading-tight text-[#2a1238]/80">
+            {count === 0 ? "Be the first to tell a story" : `${count} ${count === 1 ? "story" : "stories"} to listen to`}
+          </span>
+        </span>
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-[0_10px_20px_-8px_rgba(156,11,59,0.8)] transition-transform duration-500 group-hover:scale-110">
+          <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-6">
+            <path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7Z" />
+          </svg>
+        </span>
+      </span>
+    </Link>
   );
 }
 

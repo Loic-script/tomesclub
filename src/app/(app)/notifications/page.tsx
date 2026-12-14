@@ -76,8 +76,8 @@ async function NotificationsHome() {
             />
             <SettingRow
               field="notifyFollows"
-              label="New followers"
-              hint="When a member starts following you"
+              label="Followers and stories"
+              hint="When a member follows you, or someone you follow tells a story"
               value={settings.notifyFollows}
               icon={<UserPlusIcon />}
             />
@@ -270,7 +270,17 @@ function KindIcon({ kind }: { kind: string }) {
   if (kind === "follow") return <UserPlusIcon />;
   if (kind === "room") return <RoomsIcon />;
   if (kind === "event") return <CalendarIcon />;
+  if (kind === "story") return <MicIcon />;
   return <MegaphoneIcon />;
+}
+
+function MicIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+      <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7M11 6h2M11 9h2" />
+    </svg>
+  );
 }
 
 function UserPlusIcon() {
