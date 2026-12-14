@@ -8,7 +8,7 @@ import { markAdminTabRead } from "@/lib/admin-notifications";
 import { countStories, listStories } from "@/lib/stories";
 import { MicIcon } from "../admin-icons";
 import { AdminHeader, delay, EmptyState, Panel } from "../admin-ui";
-import { adminDeleteStoryAction } from "./actions";
+import { adminDeleteStoryAction, adminDeleteStoryCommentAction } from "./actions";
 
 export const metadata: Metadata = { title: "Podcast · Admin" };
 
@@ -48,7 +48,7 @@ async function AdminStories({ searchParams }: { searchParams: PageProps<"/admin/
           {stories.map((story, index) => (
             // Le menu « ••• » ouvert passe au-dessus de la carte suivante
             <li key={story.id} className="anim-rise relative has-[[aria-expanded=true]]:z-20" style={delay(100 + Math.min(index, 8) * 50)}>
-              <StoryCard story={story} authorHref={`/admin/members/${story.author.id}`} deleteAction={adminDeleteStoryAction} />
+              <StoryCard story={story} authorHref={`/admin/members/${story.author.id}`} deleteAction={adminDeleteStoryAction} deleteCommentAction={adminDeleteStoryCommentAction} />
             </li>
           ))}
         </ul>

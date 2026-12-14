@@ -8,7 +8,7 @@ import { StoryCard } from "@/components/story-card";
 import { markTabRead } from "@/lib/notifications";
 import { requireMember } from "@/lib/session";
 import { listStories, storyLimitMessage } from "@/lib/stories";
-import { deleteMyStoryAction, reactToStoryAction } from "./actions";
+import { commentStoryAction, deleteMyStoryAction, deleteStoryCommentAction, reactToStoryAction } from "./actions";
 import { StoryComposer } from "./story-composer";
 
 export const metadata: Metadata = { title: "Storytelling" };
@@ -90,6 +90,8 @@ async function Storytelling({ searchParams }: { searchParams: PageProps<"/storyt
                   focused={story.id === pinnedId}
                   authorHref={story.mine ? "/profile" : `/members/${story.author.id}`}
                   reactAction={reactToStoryAction}
+                  commentAction={commentStoryAction}
+                  deleteCommentAction={deleteStoryCommentAction}
                   deleteAction={story.mine ? deleteMyStoryAction : undefined}
                 />
               </li>

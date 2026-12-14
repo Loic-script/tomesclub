@@ -8,12 +8,9 @@ export const isStoryReaction = (value: unknown): value is StoryReactionKind => S
 /** Le nom de chaque réaction (lu par les lecteurs d'écran, et au survol). */
 export const REACTION_LABELS: Record<StoryReactionKind, string> = { like: "Like", love: "Love", clap: "Clap", fire: "Fire" };
 
-/** Le nom des autres membres sur une histoire : au plus 15 caractères, « … » compris. */
-const MAX_AUTHOR_NAME = 15;
-export function shortAuthorName(name: string): string {
-  const letters = [...name];
-  return letters.length <= MAX_AUTHOR_NAME ? name : `${letters.slice(0, MAX_AUTHOR_NAME - 1).join("").trimEnd()}…`;
-}
+/** Un commentaire : au plus 15 caractères, et au plus 10 par membre sur une histoire. */
+export const MAX_COMMENT = 15;
+export const MAX_COMMENTS_PER_MEMBER = 10;
 
 /** Le titre : au plus 80 lettres. */
 export const MAX_STORY_TITLE = 80;
@@ -49,6 +46,17 @@ export function formatClock(seconds: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** Un commentaire, prêt à afficher. */
+export type StoryCommentView = {
+  id: string;
+  body: string;
+  when: string;
+  author: { id: string; name: string; hasPhoto: boolean };
+  mine: boolean;
+  /** Son auteur, l'auteur de l'histoire, et l'admin peuvent le supprimer */
+  canDelete: boolean;
+};
+
 /** Une histoire, prête à afficher. */
 export type StoryView = {
   id: string;
@@ -71,4 +79,7 @@ export type StoryView = {
   mine: boolean;
   reactions: Record<StoryReactionKind, number>;
   myReaction: StoryReactionKind | null;
+  /** Les derniers commentaires, du plus ancien au plus récent */
+  comments: StoryCommentView[];
+  commentCount: number;
 };

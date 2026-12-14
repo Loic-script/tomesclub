@@ -6,6 +6,8 @@ import { notifyMembers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   isPeaks,
+  MAX_COMMENT,
+  MAX_COMMENTS_PER_MEMBER,
   MAX_STORIES_PER_DAY,
   MAX_STORY_SECONDS,
   MAX_STORY_TITLE,
@@ -91,6 +93,9 @@ export async function createStory(input: {
   return story.id;
 }
 
+/** Combien de commentaires on charge par histoire (les plus récents). */
+const COMMENTS_SHOWN = 100;
+
 const STORY_SELECT = {
   id: true,
   title: true,
@@ -98,6 +103,17 @@ const STORY_SELECT = {
   peaks: true,
   createdAt: true,
   user: { select: { id: true, name: true, profile: { select: { photoType: true } } } },
+  comments: {
+    orderBy: { createdAt: "desc" },
+    take: COMMENTS_SHOWN,
+    select: {
+      id: true,
+      body: true,
+      createdAt: true,
+      user: { select: { id: true, name: true, profile: { select: { photoType: true } } } },
+    },
+  },
+  _count: { select: { comments: true } },
 } as const;
 
 /** « 2 hours ago », « yesterday »… (calculé au moment de la requête) */
@@ -161,6 +177,17 @@ export async function listStories(input: {
       mine: row.user.id === input.viewerId,
       reactions: { like: count("like"), love: count("love"), clap: count("clap"), fire: count("fire") },
       myReaction: myKind.get(row.id) ?? null,
+      comments: row.comments
+        .map((comment) => ({
+          id: comment.id,
+          body: comment.body,
+          when: timeAgo(comment.createdAt),
+          author: { id: comment.user.id, name: comment.user.name, hasPhoto: Boolean(comment.user.profile?.photoType) },
+          mine: comment.user.id === input.viewerId,
+          canDelete: input.viewerId === null || comment.user.id === input.viewerId || row.user.id === input.viewerId,
+        }))
+        .reverse(),
+      commentCount: row._count.comments,
     };
   });
   return { stories, hasMore: rows.length > input.take, pinnedFound: pinned !== null };
@@ -183,6 +210,40 @@ export async function setStoryReaction(userId: string, storyId: string, kind: St
     where: { storyId_userId: { storyId, userId } },
     create: { storyId, userId, kind },
     update: { kind },
+  });
+}
+
+/** Écrit un commentaire. Rend un message si quelque chose ne va pas, sinon null. */
+export async function addStoryComment(userId: string, storyId: string, text: string): Promise<string | null> {
+  const body = text.replace(/\s+/g, " ").trim();
+  if (!body) return "Write a comment first.";
+  if (body.length > MAX_COMMENT) return `Your comment is too long (${MAX_COMMENT} characters maximum).`;
+  const [story, author, before] = await Promise.all([
+    prisma.story.findUnique({ where: { id: storyId }, select: { userId: true, title: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+    prisma.storyComment.findMany({ where: { storyId, userId }, select: { body: true, createdAt: true } }),
+  ]);
+  if (!story || !author) return "This story was deleted.";
+  // Le même commentaire, il y a moins d'une minute : la demande est partie deux fois (mauvais réseau)
+  if (before.some((row) => row.body === body && Date.now() - row.createdAt.getTime() < 60_000)) return null;
+  if (before.length >= MAX_COMMENTS_PER_MEMBER) return `You can write ${MAX_COMMENTS_PER_MEMBER} comments on one story.`;
+
+  await prisma.storyComment.create({ data: { storyId, userId, body } });
+  if (story.userId !== userId) {
+    await notifyMembers([story.userId], {
+      kind: "story",
+      title: `${author.name} commented on your story`,
+      body,
+      link: `/storytelling?story=${storyId}`,
+    });
+  }
+  return null;
+}
+
+/** Supprime un commentaire. `viewerId` : son auteur ou l'auteur de l'histoire (null = l'admin). */
+export async function deleteStoryComment(commentId: string, viewerId: string | null): Promise<void> {
+  await prisma.storyComment.deleteMany({
+    where: { id: commentId, ...(viewerId ? { OR: [{ userId: viewerId }, { story: { userId: viewerId } }] } : {}) },
   });
 }
 
