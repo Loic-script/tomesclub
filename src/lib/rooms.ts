@@ -7,6 +7,7 @@ import { ringMembers } from "@/lib/rings";
 import { prisma } from "@/lib/prisma";
 import { getActivity } from "@/lib/activities";
 import { memberBadges } from "@/lib/member-badges";
+import { paidRooms, payRoomJoin, refundRoomJoin } from "@/lib/ticket-rules";
 
 // Les salles de groupe (rooms), ouvertes à tous les membres.
 
@@ -27,6 +28,8 @@ export type OpenRoom = {
   participants: number;
   isPrivate: boolean;
   isMine: boolean;
+  /** J'ai déjà payé mon ticket pour cette salle : j'y entre sans repayer */
+  paid: boolean;
   activity: string | null;
   format: string | null;
   durationMin: number | null;
@@ -86,10 +89,12 @@ export async function deleteRoomByHost(
 ): Promise<boolean> {
   const room = await prisma.room.findFirst({
     where: { id: roomId, createdById: userId },
-    select: { id: true },
+    select: { id: true, scheduledFor: true },
   });
   if (!room) return false;
-  await closeRoom(room.id);
+  // Pas encore commencée : on l'annule (les participants retrouvent leur ticket)
+  if (roomStartsLater(room)) await cancelScheduledRoom(room.id, userId);
+  else await closeRoom(room.id);
   return true;
 }
 
@@ -374,7 +379,10 @@ export async function listOpenRooms(
     ]),
   );
 
-  const hosts = await memberBadges(stillOpen.map((row) => row.createdById ?? ""));
+  const [hosts, paid] = await Promise.all([
+    memberBadges(stillOpen.map((row) => row.createdById ?? "")),
+    viewerId ? paidRooms(viewerId, stillOpen.map((row) => row.id)) : new Set<string>(),
+  ]);
   return stillOpen.map((row) => ({
     id: row.id,
     name: row.name,
@@ -386,6 +394,7 @@ export async function listOpenRooms(
     participants: participantsById.get(row.id) ?? 0,
     isPrivate: row.isPrivate,
     isMine: viewerId !== null && row.createdById === viewerId,
+    paid: paid.has(row.id),
     activity: row.activity,
     format: row.format,
     durationMin: row.durationMin,
@@ -444,6 +453,8 @@ export type ScheduledRoom = {
   isMine: boolean;
   going: number;
   imGoing: boolean;
+  /** J'ai déjà payé mon ticket (dès « Participate ») */
+  paid: boolean;
   /** Les participants (les 50 premiers) */
   people: { id: string; name: string; hasPhoto: boolean }[];
 };
@@ -482,6 +493,7 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
         ),
       )
     : new Set<string>();
+  const paid = viewerId ? await paidRooms(viewerId, rows.map((row) => row.id)) : new Set<string>();
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -498,6 +510,7 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
     isMine: viewerId !== null && row.createdById === viewerId,
     going: row._count.rsvps,
     imGoing: mine.has(row.id),
+    paid: paid.has(row.id),
     people: row.rsvps.map((rsvp) => ({
       id: rsvp.userId,
       name: rsvp.user.profile ? `${rsvp.user.profile.firstName} ${rsvp.user.profile.lastName}`.trim() : rsvp.user.name,
@@ -506,30 +519,44 @@ export async function listScheduledRooms(viewerId: string | null, take = 20): Pr
   }));
 }
 
-/** L'hôte annule sa salle programmée : les participants sont prévenus, la salle est supprimée. */
+/** L'hôte annule sa salle programmée : la salle est supprimée, les tickets reviennent, les participants sont prévenus. */
 export async function cancelScheduledRoom(roomId: string, userId: string): Promise<void> {
   const room = await prisma.room.findFirst({
     where: { id: roomId, createdById: userId, scheduledFor: { gt: new Date() } },
-    select: { id: true, name: true, scheduledFor: true, rsvps: { select: { userId: true } } },
+    select: { id: true, name: true, topic: true, scheduledFor: true, rsvps: { select: { userId: true } } },
   });
   if (!room) return;
-  await prisma.room.delete({ where: { id: room.id } });
+  // Deux clics : seul le premier supprime la salle, donc les tickets ne reviennent qu'une fois
+  const { count } = await prisma.room.deleteMany({ where: { id: room.id } });
+  if (count === 0) return;
+  const refunded = new Set<string>();
+  for (const rsvp of room.rsvps) {
+    try {
+      if (await refundRoomJoin(rsvp.userId, room.id, room.topic ?? room.name)) refunded.add(rsvp.userId);
+    } catch (error) {
+      // Un remboursement raté ne bloque pas les autres
+      console.error("[cancelScheduledRoom] refund", room.id, rsvp.userId, error);
+    }
+  }
   await notifyAdmin({
     kind: "room",
     title: `A scheduled room was cancelled: ${room.name.slice(0, 60)}`,
     body: `It was planned for ${formatWhen(room.scheduledFor!)} · ${room.rsvps.length} people were going.`,
     link: "/admin/rooms",
   });
-  await notifyMembers(
-    room.rsvps.map((rsvp) => rsvp.userId),
-    {
-      kind: "room",
-      title: `Cancelled: ${room.name.slice(0, 60)}`,
-      body: `The room planned for ${formatWhen(room.scheduledFor!)} was cancelled by the host.`,
-      link: "/rooms",
-    },
-    { always: true },
-  );
+  const people = room.rsvps.map((rsvp) => rsvp.userId);
+  for (const paid of [true, false]) {
+    await notifyMembers(
+      people.filter((id) => refunded.has(id) === paid),
+      {
+        kind: "room",
+        title: `Cancelled: ${room.name.slice(0, 60)}`,
+        body: `The room planned for ${formatWhen(room.scheduledFor!)} was cancelled by the host.${paid ? " Your ticket is back." : ""}`,
+        link: "/rooms",
+      },
+      { always: true },
+    );
+  }
 }
 
 /** L'hôte commence sa salle programmée tout de suite : elle s'ouvre, les participants sont appelés. */
@@ -552,33 +579,62 @@ export async function startScheduledRoomNow(roomId: string, userId: string): Pro
   return true;
 }
 
-/** « Je participe » / « je ne participe plus » à une salle programmée. */
-export async function setRoomRsvp(roomId: string, userId: string, going: boolean): Promise<void> {
+/**
+ * « Je participe » (1 ticket, pris ici) / « je ne participe plus » (le ticket revient) à une salle programmée.
+ * Rend un message d'erreur, ou null.
+ */
+export async function setRoomRsvp(roomId: string, userId: string, going: boolean): Promise<string | null> {
   const room = await prisma.room.findFirst({
     where: { id: roomId, scheduledFor: { gt: new Date() }, isPrivate: false },
-    select: { id: true, name: true, createdById: true, scheduledFor: true },
+    select: {
+      id: true,
+      name: true,
+      topic: true,
+      createdById: true,
+      scheduledFor: true,
+      maxParticipants: true,
+      _count: { select: { rsvps: true } },
+    },
   });
-  if (!room) return;
-  if (going) {
-    const already = await prisma.roomRsvp.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { userId: true } });
-    await prisma.roomRsvp.upsert({
-      where: { roomId_userId: { roomId, userId } },
-      create: { roomId, userId },
-      update: {},
-    });
-    // Une nouvelle personne : l'hôte le sait
-    if (!already && room.createdById && room.createdById !== userId) {
-      const who = await prisma.profile.findUnique({ where: { userId }, select: { firstName: true } });
-      await notifyMembers([room.createdById], {
-        kind: "room",
-        title: `${who?.firstName ?? "A member"} is going to your room`,
-        body: `${room.name.slice(0, 60)} · ${formatWhen(room.scheduledFor!)}`,
-        link: `/rooms#scheduled-${room.id}`,
-      });
-    }
-  } else {
-    await prisma.roomRsvp.deleteMany({ where: { roomId, userId } });
+  if (!room) return "This room already started, or it was cancelled.";
+  const label = room.topic ?? room.name;
+
+  if (!going) {
+    // Remboursé seulement si sa place existait encore : deux clics ne rendent pas deux tickets
+    const { count } = await prisma.roomRsvp.deleteMany({ where: { roomId, userId } });
+    if (count > 0) await refundRoomJoin(userId, room.id, label);
+    return null;
   }
+
+  // L'hôte est déjà dans sa salle
+  if (room.createdById === userId) return null;
+  const already = await prisma.roomRsvp.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { userId: true } });
+  if (already) return null;
+  // Complet (l'hôte prend une place) : on ne fait pas payer pour rien
+  if (room.maxParticipants !== null && room._count.rsvps >= room.maxParticipants - 1) return "This room is full.";
+
+  // La place d'abord (une seule par membre : deux clics ne paient pas deux fois), puis le ticket
+  const { count } = await prisma.roomRsvp.createMany({ data: [{ roomId, userId }], skipDuplicates: true });
+  if (count === 0) return null;
+  let unpaid: string | null = "Your ticket could not be used. Please try again.";
+  try {
+    unpaid = await payRoomJoin(userId, room.id, label);
+  } finally {
+    if (unpaid) await prisma.roomRsvp.deleteMany({ where: { roomId, userId } });
+  }
+  if (unpaid) return unpaid;
+
+  // Une nouvelle personne : l'hôte le sait
+  if (room.createdById) {
+    const who = await prisma.profile.findUnique({ where: { userId }, select: { firstName: true } });
+    await notifyMembers([room.createdById], {
+      kind: "room",
+      title: `${who?.firstName ?? "A member"} is going to your room`,
+      body: `${room.name.slice(0, 60)} · ${formatWhen(room.scheduledFor!)}`,
+      link: `/rooms#scheduled-${room.id}`,
+    });
+  }
+  return null;
 }
 
 /**

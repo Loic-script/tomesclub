@@ -59,13 +59,17 @@ export async function createRoomAction(
   redirect(scheduledFor ? `/rooms?scheduled=${roomId}#scheduled-${roomId}` : `/room/${roomId}`);
 }
 
-/** « Participate » / « Not going » sur une salle programmée. */
-export async function rsvpRoomAction(roomId: string, going: boolean): Promise<void> {
+/**
+ * « Participate » (après la fenêtre de confirmation : 1 ticket) / « Cancel » (le ticket revient)
+ * sur une salle programmée. Rend un message d'erreur, ou null.
+ */
+export async function rsvpRoomAction(roomId: string, going: boolean): Promise<string | null> {
   const user = await requireMember();
-  if (typeof roomId !== "string") return;
-  await setRoomRsvp(roomId, user.id, Boolean(going));
+  if (typeof roomId !== "string") return "Room not found.";
+  const problem = await setRoomRsvp(roomId, user.id, Boolean(going));
   revalidatePath("/rooms");
   revalidatePath("/home");
+  return problem;
 }
 
 /** Bouton "Delete" de l hôte : ferme la salle (tout le monde sort) et la supprime. */

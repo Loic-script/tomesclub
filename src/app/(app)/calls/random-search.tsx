@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
 import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TicketChip } from "@/components/ticket-icon";
 import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { cancelRandomSearch, startRandomSearch } from "./actions";
 
@@ -202,6 +203,7 @@ export function RandomSearchCard({
           >
             <PhoneIcon />
             Search a partner
+            <TicketChip count={TICKET_COSTS.call} title="Cost" />
           </button>
           <p className="mt-2 text-xs text-white/45">The caller pays 1 ticket when the call starts.</p>
         </div>

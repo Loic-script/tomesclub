@@ -5,6 +5,9 @@ import { useState, useTransition } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
 import { Countdown } from "@/components/countdown";
 import { MemberAvatar } from "@/components/member-avatar";
+import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TicketChip } from "@/components/ticket-icon";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { cancelScheduledRoomAction, rsvpRoomAction, startScheduledRoomNowAction } from "./actions";
 
 export type ScheduledRoomView = {
@@ -26,12 +29,16 @@ export type ScheduledRoomView = {
   isMine: boolean;
   going: number;
   imGoing: boolean;
+  /** Mon ticket est déjà pris (dès « Participate ») */
+  paid: boolean;
   people: { id: string; name: string; hasPhoto: boolean }[];
 };
 
 /**
  * Une salle programmée : l'activité, le thème, la date, le compte à rebours,
  * combien participent, et le bouton « Participate » (ou « Join now » à l'heure).
+ * « Participate » ouvre toujours la fenêtre de confirmation : le ticket est pris là,
+ * et il revient si on annule avant le début.
  */
 export function ScheduledRoomCard({ room, highlight = false }: { room: ScheduledRoomView; highlight?: boolean }) {
   const [going, setGoing] = useState(room.imGoing);
@@ -42,11 +49,37 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paid, setPaid] = useState(room.paid);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  function setGoingTo(next: boolean) {
-    setGoing(next);
-    setCount((value) => value + (next ? 1 : -1));
-    startTransition(() => rsvpRoomAction(room.id, next));
+  /** « Participate » dans la fenêtre : le ticket est pris, puis la carte dit « You're going ». */
+  async function participate(): Promise<string | null> {
+    const problem = await rsvpRoomAction(room.id, true);
+    if (problem) return problem;
+    setNotice(null);
+    setGoing(true);
+    setPaid(true);
+    setCount((value) => value + 1);
+    return null;
+  }
+
+  /** « Cancel » avant le début : le ticket revient. */
+  function leave() {
+    setError(null);
+    startTransition(async () => {
+      const problem = await rsvpRoomAction(room.id, false);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      setGoing(false);
+      setCount((value) => Math.max(0, value - 1));
+      if (paid) setNotice("Your ticket is back.");
+      setPaid(false);
+      // La pastille dorée du menu se met à jour
+      window.dispatchEvent(new Event("tc:refresh-tickets"));
+    });
   }
 
   function cancelRoom() {
@@ -163,7 +196,22 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
         </ul>
       )}
 
-      {error && <p className="relative mt-2 text-xs text-amber-300">{error}</p>}
+      {error && <p role="alert" className="relative mt-2 text-xs text-amber-300">{error}</p>}
+      {notice && !error && <p role="status" className="relative mt-2 text-xs text-emerald-200">{notice}</p>}
+
+      {/* « Participate » : on confirme d'abord, puis le ticket est pris */}
+      {confirming && (
+        <TicketConfirmDialog
+          kind="Room"
+          title="Participate in this room?"
+          item={room.topic ?? room.name}
+          cost={TICKET_COSTS.roomJoin}
+          note="Your place is saved, and you pay nothing more at the start. If you cancel before it starts, your ticket comes back."
+          confirmLabel="Participate"
+          onConfirm={participate}
+          onClose={() => setConfirming(false)}
+        />
+      )}
 
       {/* Les actions */}
       <div className="relative mt-3 flex flex-wrap items-center justify-end gap-2">
@@ -171,9 +219,10 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
           <Link
             href={`/room/${room.id}`}
             prefetch={false}
-            className="anim-pop shrink-0 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg"
+            className="anim-pop inline-flex shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg"
           >
-            {room.isMine ? "Join now" : "Join now · 1 ticket"}
+            Join now
+            {!room.isMine && !paid && <TicketChip count={TICKET_COSTS.roomJoin} title="Cost" />}
           </Link>
         ) : room.isMine ? (
           confirmCancel ? (
@@ -210,9 +259,15 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
             <span className="mr-auto flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-4 py-2 text-sm font-bold text-emerald-200 ring-1 ring-emerald-400/50">
               ✓ You&apos;re going
             </span>
+            {/* Mon ticket est pris : rien à payer à l'heure (sinon, ce que l'entrée coûtera) */}
+            {paid ? (
+              <span className="text-xs font-semibold text-emerald-200">Ticket paid</span>
+            ) : (
+              <TicketChip count={TICKET_COSTS.roomJoin} title="Cost, when you join" />
+            )}
             <button
               type="button"
-              onClick={() => setGoingTo(false)}
+              onClick={leave}
               disabled={pending}
               className="rounded-full px-4 py-2 text-xs font-semibold text-white/60 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white disabled:opacity-60"
             >
@@ -222,11 +277,12 @@ export function ScheduledRoomCard({ room, highlight = false }: { room: Scheduled
         ) : (
           <button
             type="button"
-            onClick={() => setGoingTo(true)}
+            onClick={() => setConfirming(true)}
             disabled={pending}
-            className="rounded-full bg-gradient-to-r from-accent to-brand px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/30 transition duration-300 hover:-translate-y-0.5 active:scale-95 disabled:opacity-70"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-brand px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/30 transition duration-300 hover:-translate-y-0.5 active:scale-95 disabled:opacity-70"
           >
             Participate
+            <TicketChip count={TICKET_COSTS.roomJoin} title="Cost" />
           </button>
         )}
       </div>

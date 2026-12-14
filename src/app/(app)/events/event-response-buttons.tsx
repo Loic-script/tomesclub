@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TicketChip } from "@/components/ticket-icon";
 import { TICKET_COSTS } from "@/lib/tickets-shared";
 import { EventDetailsSheet, type EventDetails } from "./event-details-sheet";
 import { registerToEvent } from "./actions";
@@ -203,11 +204,7 @@ export function RegisterButton({
           <path d="M19 8v6M22 11h-6" />
         </svg>
         Register
-        {payment && (
-          <span className="rounded-full bg-black/20 px-2 py-0.5 text-xs tabular-nums">
-            {payment.label}
-          </span>
-        )}
+        {payment && <TicketChip count={TICKET_COSTS.event} title="Cost" />}
       </button>
     </>
   );

@@ -4,6 +4,7 @@ import { UiDice } from "@/components/ui-icons";
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { ActivityIcon } from "@/components/activity-icon";
 import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TicketChip } from "@/components/ticket-icon";
 import { formatTickets } from "@/lib/tickets-shared";
 import { PayMethodLogo, PaymentDialog, type PaymentDraft } from "@/components/payment-dialog";
 import { PAY_METHOD_NAMES } from "@/lib/payment-methods";
@@ -109,6 +110,7 @@ export function CreateRoomForm({
       >
         <PlusIcon rotated={open} />
         {open ? "Close" : "Create a room"}
+        {!open && ticketCost > 0 && <TicketChip count={ticketCost} title="Cost" />}
       </button>
 
       {/* Le formulaire se déplie sous le bouton */}

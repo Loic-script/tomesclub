@@ -1,5 +1,7 @@
 import { eventIsLive } from "@/lib/event-live";
 import { eventTicketsLabel } from "@/lib/event-price";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
+import { TicketChip } from "@/components/ticket-icon";
 
 export type EventCoverData = {
   id: string;
@@ -63,13 +65,13 @@ export function EventCover({
         </span>
       )}
 
-      {/* Le prix : gratuit ou payant */}
-      <span
-        className={`absolute right-4 top-4 rounded-full px-3 py-1 text-xs font-bold shadow-lg ${
-          event.isPaid ? "bg-accent text-navy" : "bg-emerald-500 text-white"
-        }`}
-      >
-        {eventTicketsLabel(event)}
+      {/* Le prix : gratuit, ou la pastille dorée « 3 tickets » */}
+      <span className="absolute right-4 top-4 flex">
+        {event.isPaid ? (
+          <TicketChip count={TICKET_COSTS.event} title="Cost" />
+        ) : (
+          <span className="rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-white shadow-lg">{eventTicketsLabel(event)}</span>
+        )}
       </span>
       </div>
 

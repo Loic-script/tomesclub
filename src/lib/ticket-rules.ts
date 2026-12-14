@@ -6,10 +6,11 @@ import {
   MEMBER_DAILY_ROOM_JOINS,
   TICKET_COSTS,
 } from "@/lib/tickets-shared";
-import { addTickets, countSpentToday, getWallet, spendTickets } from "@/lib/tickets";
+import { addTickets, countSpentToday, getWallet, spendTickets, startOfMgDay } from "@/lib/tickets";
 
 // Ce que coûtent les activités, et qui a le droit (étape 2 des tickets) :
 //  - entrer dans une salle publique : 1 ticket (une seule fois par salle) ; Member : 2 salles par jour ;
+//    salle programmée : le ticket est pris dès « Participate », rendu si on annule avant le début ou si l'hôte annule ;
 //  - créer une salle (publique ou privée) : 1 ticket ; un simple Member ne peut pas (Class, Pro, Leader, Coach oui) ;
 //  - appeler (au hasard ou un membre choisi) : 1 ticket pour celui qui appelle, quand l'appel commence vraiment ;
 //    Member : 1 appel par jour ; la personne appelée ne paie rien ;
@@ -75,7 +76,7 @@ export async function roomJoinCheck(
   const [paid, { wallet, subscribed }] = await Promise.all([alreadyPaid(userId, "room-join", roomId), memberRights(userId)]);
   const balance = wallet?.total ?? 0;
   if (paid) return { paid: true, problem: null, balance };
-  if (!subscribed && (await countSpentToday(userId, ["room-join"])) >= MEMBER_DAILY_ROOM_JOINS) {
+  if (!subscribed && (await roomJoinsToday(userId)) >= MEMBER_DAILY_ROOM_JOINS) {
     return {
       paid: false,
       problem: `Members can join ${MEMBER_DAILY_ROOM_JOINS} rooms a day. Come back tomorrow, or get Class Member or Pro Member on the Tickets page.`,
@@ -85,12 +86,42 @@ export async function roomJoinCheck(
   return { paid: false, problem: missing(balance, TICKET_COSTS.roomJoin), balance };
 }
 
-/** Entrer dans une salle publique (pas l'hôte) : 1 ticket, une seule fois par salle. Rend une erreur, ou null. */
+/**
+ * Entrer dans une salle publique (pas l'hôte) : 1 ticket, une seule fois par salle. Rend une erreur, ou null.
+ * Salle programmée : payé dès « Participate » ; à l'heure, on entre sans repayer.
+ */
 export async function payRoomJoin(userId: string, roomId: string, label: string): Promise<string | null> {
   const check = await roomJoinCheck(userId, roomId);
   if (check.paid) return null;
   if (check.problem) return check.problem;
   return spendTickets(userId, TICKET_COSTS.roomJoin, "room-join", { refId: roomId, label: `Room · ${label}` });
+}
+
+/** Salle programmée : il ne participe plus, ou l'hôte a annulé. Le ticket revient (true = il avait payé). */
+export async function refundRoomJoin(userId: string, roomId: string, label: string): Promise<boolean> {
+  if (!(await alreadyPaid(userId, "room-join", roomId))) return false;
+  await addTickets(userId, TICKET_COSTS.roomJoin, "refund", { refId: roomId, label: `Room cancelled · ${label}` });
+  return true;
+}
+
+/** Parmi ces salles, celles que ce membre a déjà payées (et pas remboursées). */
+export async function paidRooms(userId: string, roomIds: string[]): Promise<Set<string>> {
+  if (roomIds.length === 0) return new Set();
+  const moves = await prisma.ticketMove.groupBy({
+    by: ["refId"],
+    where: { userId, refId: { in: roomIds }, reason: { in: ["room-join", "refund"] } },
+    _sum: { amount: true },
+  });
+  return new Set(moves.flatMap((move) => (move.refId && (move._sum.amount ?? 0) < 0 ? [move.refId] : [])));
+}
+
+/** Les salles payées aujourd'hui (une participation annulée, donc remboursée, ne compte pas). */
+async function roomJoinsToday(userId: string): Promise<number> {
+  const joins = await prisma.ticketMove.findMany({
+    where: { userId, reason: "room-join", amount: { lt: 0 }, createdAt: { gte: startOfMgDay() } },
+    select: { refId: true },
+  });
+  return (await paidRooms(userId, joins.flatMap((join) => join.refId ?? []))).size;
 }
 
 /* ---------- Appels ---------- */

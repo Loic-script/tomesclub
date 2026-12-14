@@ -27,6 +27,8 @@ import { LEVEL_NAMES, type Level } from "@/lib/placement-shared";
 import { COURSE_OPEN } from "@/lib/course-access";
 import { countStories } from "@/lib/stories";
 import { PodcastArt, PodcastBadge } from "@/components/podcast-art";
+import { TicketChip } from "@/components/ticket-icon";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
 import Image from "next/image";
 
 export const metadata: Metadata = { title: "Home" };
@@ -240,6 +242,7 @@ async function HomeDashboard() {
           <PodcastTile count={storiesCount} />
           <Tile
             href="/calls"
+            tickets={TICKET_COSTS.call}
             title="Calls"
             value={activeCalls.length}
             unit="now"
@@ -251,6 +254,7 @@ async function HomeDashboard() {
           />
           <Tile
             href="/rooms"
+            tickets={TICKET_COSTS.roomJoin}
             title="Rooms"
             value={rooms === null ? "–" : rooms.length}
             unit="open"
@@ -322,8 +326,11 @@ function Tile({
   wide = false,
   delayMs,
   icon,
+  tickets,
 }: {
   href: string;
+  /** Ce que coûte l'activité (pastille dorée à la place de l'étoile) */
+  tickets?: number;
   title: string;
   value: number | string;
   unit?: string;
@@ -351,7 +358,11 @@ function Tile({
 
       <span className="flex items-start justify-between gap-2">
         <span className="font-display text-[15px] font-bold leading-tight drop-shadow-sm">{title}</span>
-        <SparkleIcon className="size-4 shrink-0 text-white/85 transition-transform duration-500 group-hover:rotate-90" />
+        {tickets ? (
+          <TicketChip count={tickets} title="Cost" short />
+        ) : (
+          <SparkleIcon className="size-4 shrink-0 text-white/85 transition-transform duration-500 group-hover:rotate-90" />
+        )}
       </span>
 
       <span className={`flex items-baseline gap-1.5 ${tall ? "mt-auto" : "mt-auto"}`}>

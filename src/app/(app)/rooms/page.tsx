@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
 import { canCreateRooms } from "@/lib/ticket-rules";
 import { formatTickets, MEMBER_DAILY_ROOM_JOINS, TICKET_COSTS } from "@/lib/tickets-shared";
-import { TicketIcon } from "@/components/ticket-icon";
+import { TicketChip } from "@/components/ticket-icon";
 import { PlanUpsell } from "@/components/plan-upsell";
 import { listInvitableMembers, privateModeFor } from "@/lib/private-rooms";
 import { ActivityIcon } from "@/components/activity-icon";
@@ -265,12 +265,8 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
                             className="neu-btn inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-5 py-2 text-sm font-bold text-white shadow-md"
                           >
                             Join
-                            {/* Salle publique d'un autre : 1 ticket (une seule fois) */}
-                            {!room.isMine && !room.isPrivate && (
-                              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-white/75">
-                                · <TicketIcon className="size-3.5" />1
-                              </span>
-                            )}
+                            {/* Salle publique d'un autre, pas encore payée : 1 ticket (une seule fois) */}
+                            {!room.isMine && !room.isPrivate && !room.paid && <TicketChip count={TICKET_COSTS.roomJoin} title="Cost" />}
                           </Link>
                         )}
                       </div>

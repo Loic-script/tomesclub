@@ -39,15 +39,22 @@ export const edgeNotches = (y: number, radius = 10): CSSProperties => notches(`0
 export const bottomStubNotches = (height: number, radius = 10): CSSProperties =>
   notches(`0 calc(100% - ${height}px)`, `100% calc(100% - ${height}px)`, radius);
 
-/** Le nombre de tickets d'un membre, en petite pastille dorée (profils : tout le monde le voit). */
-export function TicketChip({ count }: { count: number }) {
+/**
+ * La petite pastille dorée « 3 tickets » :
+ *  - le solde d'un membre (profils : tout le monde le voit) ;
+ *  - ce que coûte une activité, sur son bouton ou sa carte, avant d'ouvrir quoi que ce soit (title="Cost").
+ * short = l'icône et le chiffre seulement (petites tuiles) ; le mot reste lu par les lecteurs d'écran.
+ */
+export function TicketChip({ count, title = "Tickets", short = false }: { count: number; title?: string; short?: boolean }) {
   return (
     <span
-      title="Tickets"
-      className="inline-flex items-center gap-1 rounded-full bg-[linear-gradient(135deg,#ffdc78,#f5a524)] px-3 py-0.5 text-xs font-extrabold tabular-nums text-[#2a1238] shadow-sm"
+      title={title}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[linear-gradient(135deg,#ffdc78,#f5a524)] py-0.5 text-xs font-extrabold tabular-nums text-[#2a1238] shadow-sm ${
+        short ? "px-2" : "px-3"
+      }`}
     >
       <TicketIcon className="size-3.5" />
-      {count} {count === 1 ? "ticket" : "tickets"}
+      {count} <span className={short ? "sr-only" : undefined}>{count === 1 ? "ticket" : "tickets"}</span>
     </span>
   );
 }
