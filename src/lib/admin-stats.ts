@@ -5,7 +5,7 @@ import { listAdminNotifications, type AdminNotificationItem } from "@/lib/admin-
 import { ENGLISH_LEVELS } from "@/lib/onboarding-options";
 import { prisma } from "@/lib/prisma";
 import { getActivityMap } from "@/lib/activities";
-import { createRoomServiceClient } from "@/lib/livekit";
+import { createRoomServiceClient, LIST_TIMEOUT_SECONDS } from "@/lib/livekit";
 import { ROOM_PREFIX, roomEndsAt, roomIsOver } from "@/lib/rooms";
 
 /**
@@ -14,7 +14,7 @@ import { ROOM_PREFIX, roomEndsAt, roomIsOver } from "@/lib/rooms";
  */
 async function liveRoomPeople(): Promise<Map<string, number> | null> {
   try {
-    const rooms = await createRoomServiceClient().listRooms();
+    const rooms = await createRoomServiceClient(LIST_TIMEOUT_SECONDS).listRooms();
     return new Map(
       rooms
         .filter((room) => room.name.startsWith(ROOM_PREFIX) && Number(room.numParticipants) > 0)

@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 // Le dessin du podcast (tuile de l'accueil et haut de la page Storytelling) : un grand micro sombre,
 // sa traînée de couleur en diagonale, et sa grille qui devient une onde aux couleurs du club.
 
@@ -21,8 +19,6 @@ function Bars({ from, direction, count, gradient }: { from: number; direction: 1
     return (
       <rect
         key={index}
-        className="pod-bar"
-        style={{ "--i": index } as CSSProperties}
         x={from + direction * index * 8 - 2.3}
         y={MIDDLE - height / 2}
         width={4.6}

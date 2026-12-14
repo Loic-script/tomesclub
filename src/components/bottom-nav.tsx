@@ -10,6 +10,7 @@ import { TicketIcon } from "@/components/ticket-icon";
 import { authClient } from "@/lib/auth-client";
 import { COURSE_OPEN } from "@/lib/course-access";
 import type { GuideStepData } from "@/lib/guide-defaults";
+import { startPolling } from "@/lib/polling";
 
 // La navigation : barre du bas (tablette, ordinateur) ; rail sur le côté droit (téléphone).
 const TABS = [
@@ -245,30 +246,23 @@ function useUnreadCount(pathname: string): { unread: number; tabs: Record<string
   useEffect(() => {
     let alive = true;
     const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const response = await fetch("/api/notifications/unread", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { unread?: number; tabs?: Record<string, number> | null; tickets?: number | null };
-        if (alive) {
-          setUnread(data.unread ?? 0);
-          setTabs(data.tabs ?? {});
-          setTickets(typeof data.tickets === "number" ? data.tickets : null);
-          // La pastille de la barre bleue du haut (téléphone) se met à jour aussi
-          if (typeof data.tickets === "number") window.dispatchEvent(new CustomEvent("tc:tickets", { detail: data.tickets }));
-        }
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
+      const response = await fetch("/api/notifications/unread", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { unread?: number; tabs?: Record<string, number> | null; tickets?: number | null };
+      if (!alive) return;
+      setUnread(data.unread ?? 0);
+      setTabs(data.tabs ?? {});
+      setTickets(typeof data.tickets === "number" ? data.tickets : null);
+      // La pastille de la barre bleue du haut (téléphone) se met à jour aussi
+      if (typeof data.tickets === "number") window.dispatchEvent(new CustomEvent("tc:tickets", { detail: data.tickets }));
     };
-    void load();
-    const timer = setInterval(load, 30 * 1000);
+    const stop = startPolling(load, 30 * 1000);
     // Des tickets viennent d'être dépensés (fenêtre « Use your tickets ») : on redemande le solde tout de suite
-    const reload = () => void load();
+    const reload = () => void load().catch(() => {});
     window.addEventListener("tc:refresh-tickets", reload);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
       window.removeEventListener("tc:refresh-tickets", reload);
     };
   }, [pathname]);

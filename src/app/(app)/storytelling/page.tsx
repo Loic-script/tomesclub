@@ -23,7 +23,7 @@ export default function StorytellingPage({ searchParams }: PageProps<"/storytell
   return (
     <>
       <Hero />
-      <Suspense fallback={<p className="relative -mt-10 mx-3 rounded-3xl bg-[#341547] py-24 text-center text-white/60">Loading...</p>}>
+      <Suspense fallback={<p className="relative -mt-10 rounded-t-[2rem] bg-[#341547] py-24 text-center text-white/60 max-sm:-mx-4 sm:rounded-3xl">Loading...</p>}>
         <Storytelling searchParams={searchParams} />
       </Suspense>
     </>
@@ -33,7 +33,7 @@ export default function StorytellingPage({ searchParams }: PageProps<"/storytell
 /** Le haut de la page : le micro au milieu de l'onde, sur le papier clair du club. */
 function Hero() {
   return (
-    <header className="anim-rise relative isolate overflow-hidden rounded-[2rem] bg-[radial-gradient(120%_90%_at_50%_0%,#fffaf6_0%,var(--color-cream)_55%,#ffd9c0_100%)] px-4 pb-12 pt-5 text-center shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)]">
+    <header className="anim-rise relative isolate overflow-hidden rounded-[2rem] max-sm:-mx-4 max-sm:rounded-none bg-[radial-gradient(120%_90%_at_50%_0%,#fffaf6_0%,var(--color-cream)_55%,#ffd9c0_100%)] px-4 pb-12 pt-5 text-center shadow-[0_22px_40px_-18px_rgba(0,0,0,0.85)]">
       <PodcastBadge />
       <h1 className="mt-3 font-display text-[2.6rem] font-extrabold leading-none tracking-[-0.03em] text-[#2a1238] sm:text-5xl">Storytelling</h1>
       <p className="mt-2.5 -rotate-2 font-display text-xl font-extrabold leading-tight text-brand sm:text-2xl">
@@ -62,7 +62,7 @@ async function Storytelling({ searchParams }: { searchParams: PageProps<"/storyt
   return (
     <>
       {/* La carte monte un peu sur le dessin, comme un studio posé devant */}
-      <div className="anim-rise relative -mt-10 px-2 sm:px-4" style={delay(120)}>
+      <div className="anim-rise relative -mt-10 max-sm:-mx-4" style={delay(120)}>
         <StoryComposer limitMessage={limitMessage} />
       </div>
 

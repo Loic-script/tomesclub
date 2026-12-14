@@ -347,12 +347,12 @@ function Tile({
     <Link
       href={href}
       style={delay(delayMs)}
-      className={`anim-rise tile-live group relative isolate flex flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${tone} p-4 text-white backdrop-blur-md shadow-[0_18px_35px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/15 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] hover:shadow-[0_30px_55px_-18px_rgba(0,0,0,0.9)] active:scale-[0.97] ${
+      className={`anim-rise tile-live group relative isolate flex flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${tone} p-4 text-white shadow-[0_18px_35px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/15 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] hover:shadow-[0_30px_55px_-18px_rgba(0,0,0,0.9)] active:scale-[0.97] ${
         tall ? "row-span-2" : ""
       } ${wide ? "col-span-2" : ""}`}
     >
       {/* Lumière douce (elle respire), reflet qui passe de temps en temps, motif décoratif */}
-      <span aria-hidden className="tile-glow absolute -right-10 -top-10 -z-10 size-32 rounded-full bg-white/15 blur-2xl" />
+      <span aria-hidden className="tile-glow absolute -right-16 -top-16 -z-10 size-44 bg-[radial-gradient(closest-side,rgba(255,255,255,0.22),transparent)]" />
       <span aria-hidden className="tile-shine pointer-events-none absolute inset-0 -z-10" style={{ animationDelay: `${delayMs * 4}ms` }} />
       <TilePattern />
 
@@ -377,7 +377,7 @@ function Tile({
       </span>
 
       <span className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-white/85">
-        <span className="flex size-6 items-center justify-center rounded-lg bg-white/20 backdrop-blur-sm transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-125">{icon}</span>
+        <span className="flex size-6 items-center justify-center rounded-lg bg-white/20 transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-125">{icon}</span>
         <span className="break-words">{hint}</span>
       </span>
     </Link>

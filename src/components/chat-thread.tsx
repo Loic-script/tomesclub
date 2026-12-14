@@ -4,6 +4,7 @@ import { UiFileKind, UiPaperclip } from "@/components/ui-icons";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatFile, type ChatMessage } from "@/lib/chat-types";
 import { formatSize } from "@/lib/file-kinds";
+import { startPolling } from "@/lib/polling";
 
 // Une discussion : les bulles + la zone pour écrire.
 // Utilisée par le membre (bouton flottant) et par l'admin (page Messages).
@@ -86,23 +87,16 @@ export function ChatThread({
 
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
+    const stop = startPolling(async () => {
       const startedAt = version.current;
-      try {
-        const response = await fetch(getUrl, { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { messages?: ChatMessage[] };
-        if (alive && data.messages && startedAt === version.current) setMessages(data.messages);
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
-    };
-    void load();
-    const timer = setInterval(load, EVERY_MS);
+      const response = await fetch(getUrl, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { messages?: ChatMessage[] };
+      if (alive && data.messages && startedAt === version.current) setMessages(data.messages);
+    }, EVERY_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [getUrl]);
 

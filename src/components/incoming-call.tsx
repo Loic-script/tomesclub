@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MemberAvatar } from "@/components/member-avatar";
+import { startPolling } from "@/lib/polling";
 
 // L'écran "appel entrant", comme un téléphone qui sonne :
 // un membre m'appelle, une salle privée où je suis invité s'ouvre, ou le direct d'un événement
@@ -38,29 +39,21 @@ export function IncomingCall() {
   // On regarde régulièrement si quelque chose sonne.
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const response = await fetch("/api/rings", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { rings?: Ring[] };
-        const list = data.rings ?? [];
-        const next = list.find((item) => !handled.current.has(item.id)) ?? null;
-        // L'appelant a raccroché : l'appel n'est plus dans la liste → la fenêtre se ferme.
-        if (alive) {
-          setRing((current) =>
-            current && !handled.current.has(current.id) && list.some((item) => item.id === current.id) ? current : next,
-          );
-        }
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
-    };
-    void load();
-    const timer = setInterval(load, EVERY_MS);
+    const stop = startPolling(async () => {
+      const response = await fetch("/api/rings", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { rings?: Ring[] };
+      if (!alive) return;
+      const list = data.rings ?? [];
+      const next = list.find((item) => !handled.current.has(item.id)) ?? null;
+      // L'appelant a raccroché : l'appel n'est plus dans la liste → la fenêtre se ferme.
+      setRing((current) =>
+        current && !handled.current.has(current.id) && list.some((item) => item.id === current.id) ? current : next,
+      );
+    }, EVERY_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, []);
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { pushToUsers } from "@/lib/push";
 
@@ -231,6 +232,9 @@ export async function markTabRead(
   userId: string,
   tab: keyof typeof MEMBER_TAB_KINDS,
 ): Promise<void> {
+  // Le téléphone prépare les pages en avance (préchargement des liens du menu). Ici on attend la vraie
+  // ouverture : sinon les pastilles disparaissaient toutes seules.
+  await connection();
   await prisma.notification.updateMany({
     where: { userId, readAt: null, kind: { in: [...MEMBER_TAB_KINDS[tab]] } },
     data: { readAt: new Date() },

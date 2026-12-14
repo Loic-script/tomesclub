@@ -6,6 +6,7 @@ import { ChatThread } from "@/components/chat-thread";
 import { GroupChat, GroupIcon, useGroupLast } from "@/components/group-chat";
 import { MemberAvatar } from "@/components/member-avatar";
 import type { ChatMessage, Conversation } from "@/lib/chat-types";
+import { startPolling } from "@/lib/polling";
 import { ChatIcon, SearchIcon } from "../admin-icons";
 
 // La messagerie de l'admin : la liste des membres à gauche, la discussion à droite.
@@ -44,21 +45,15 @@ export function MessagesBoard({
   // La liste se met à jour toute seule (nouveaux messages, pastilles).
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const response = await fetch("/api/admin/chat", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { conversations?: Conversation[] };
-        if (alive && data.conversations) setConversations(data.conversations);
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
-    };
-    const timer = setInterval(load, LIST_MS);
+    const stop = startPolling(async () => {
+      const response = await fetch("/api/admin/chat", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { conversations?: Conversation[] };
+      if (alive && data.conversations) setConversations(data.conversations);
+    }, LIST_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, []);
 

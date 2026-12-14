@@ -350,9 +350,13 @@ function endRecording(running: Session, keep: boolean) {
 /** La carte. */
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <section className="rounded-3xl bg-[linear-gradient(150deg,#5b2068,#341547_55%,#24103a)] p-4 text-white shadow-[0_24px_45px_-18px_rgba(0,0,0,0.85)] ring-1 ring-white/20 sm:p-5">
-      <h2 className="font-display text-xl font-extrabold leading-tight">Create a podcast</h2>
-      <p className="mb-4 mt-0.5 text-sm font-medium text-white/75">Add a title and share your voice!</p>
+    <section className="rounded-t-[2rem] bg-[linear-gradient(150deg,#5b2068,#341547_55%,#24103a)] p-4 pb-5 text-white shadow-[0_24px_45px_-18px_rgba(0,0,0,0.85)] sm:rounded-3xl sm:p-5 sm:ring-1 sm:ring-white/20">
+      {/* Le podcast ne coûte jamais de ticket. La pastille reste à gauche : à droite, il y a la flèche du menu */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <h2 className="font-display text-xl font-extrabold leading-tight">Create a podcast</h2>
+        <span className="rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-white">Free</span>
+      </div>
+      <p className="mb-4 mt-0.5 text-sm font-medium text-white/75">Add a title and share your voice. No ticket needed!</p>
       {children}
     </section>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChatThread } from "@/components/chat-thread";
 import { GroupChat, GroupIcon, useGroupLast } from "@/components/group-chat";
+import { startPolling } from "@/lib/polling";
 
 type CoachPreview = { unread: number; last: { body: string; fileName: string | null; fromCoach: boolean; createdAt: string } | null };
 
@@ -36,22 +37,15 @@ export function MessagesHub({
   // L'aperçu de la discussion avec le coach (sans la marquer « lue »)
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const response = await fetch("/api/chat?peek=1", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as CoachPreview;
-        if (alive) setCoach({ unread: data.unread ?? 0, last: data.last ?? null });
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
-    };
-    void load();
-    const timer = setInterval(load, 10_000);
+    const stop = startPolling(async () => {
+      const response = await fetch("/api/chat?peek=1", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as CoachPreview;
+      if (alive) setCoach({ unread: data.unread ?? 0, last: data.last ?? null });
+    }, 10_000);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [open]);
 

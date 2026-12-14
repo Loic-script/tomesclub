@@ -8,6 +8,13 @@ export const isStoryReaction = (value: unknown): value is StoryReactionKind => S
 /** Le nom de chaque réaction (lu par les lecteurs d'écran, et au survol). */
 export const REACTION_LABELS: Record<StoryReactionKind, string> = { like: "Like", love: "Love", clap: "Clap", fire: "Fire" };
 
+/** Le nom des autres membres sur une histoire : au plus 15 caractères, « … » compris. */
+const MAX_AUTHOR_NAME = 15;
+export function shortAuthorName(name: string): string {
+  const letters = [...name];
+  return letters.length <= MAX_AUTHOR_NAME ? name : `${letters.slice(0, MAX_AUTHOR_NAME - 1).join("").trimEnd()}…`;
+}
+
 /** Le titre : au plus 80 lettres. */
 export const MAX_STORY_TITLE = 80;
 

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { privateModeFor } from "@/lib/private-rooms";
 import { readRoomForm } from "@/lib/room-form";
-import { cancelScheduledRoom, createRoom, deleteRoomByHost, setRoomRsvp, startScheduledRoomNow } from "@/lib/rooms";
+import { cancelScheduledRoom, createRoom, deleteRoomByHost, findSameRecentRoom, setRoomRsvp, startScheduledRoomNow } from "@/lib/rooms";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/session";
 import { payRoomCreate, refundRoomCreate } from "@/lib/ticket-rules";
@@ -41,18 +41,19 @@ export async function createRoomAction(
   input.paymentProofId = null;
   input.paymentAmount = null;
 
-  const label = input.topic ?? "New room";
-  const unpaid = await payRoomCreate(user.id, label);
-  if (unpaid) return { error: unpaid };
-
-  let roomId: string;
-  try {
-    const room = await createRoom(user.id, input, false, scheduledFor);
-    roomId = room.id;
-  } catch (error) {
-    console.error("[createRoomAction]", error);
-    await refundRoomCreate(user.id, label);
-    return { error: "Could not create the room. Is the video server running?" };
+  // Demande envoyée deux fois (réseau coupé au milieu) : la salle existe déjà, on ne paie pas encore
+  let roomId = await findSameRecentRoom(user.id, input, scheduledFor);
+  if (!roomId) {
+    const label = input.topic ?? "New room";
+    const unpaid = await payRoomCreate(user.id, label);
+    if (unpaid) return { error: unpaid };
+    try {
+      roomId = (await createRoom(user.id, input, false, scheduledFor)).id;
+    } catch (error) {
+      console.error("[createRoomAction]", error);
+      await refundRoomCreate(user.id, label);
+      return { error: "Could not create the room. Is the video server running?" };
+    }
   }
 
   // Programmée : retour à la liste (la salle s'ouvrira à l'heure) ; sinon on y entre.

@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { startPolling } from "@/lib/polling";
 import { MessagesHub } from "./messages-hub";
 
 // Le bouton rond qui flotte en bas à droite de l'espace membre :
@@ -15,27 +16,21 @@ export function CoachChat() {
 
   // Fenêtre fermée : on regarde de temps en temps s'il y a un nouveau message.
   useEffect(() => {
-    if (open) return;
+    // Téléphone : le bouton rond n'existe pas, donc rien à demander au serveur.
+    if (open || !window.matchMedia("(min-width: 640px)").matches) return;
     let alive = true;
-    const peek = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        // Les messages pas lus : la discussion avec le coach + le groupe
-        const responses = await Promise.all(
-          ["/api/chat?peek=1", "/api/group?peek=1"].map((url) => fetch(url, { cache: "no-store" })),
-        );
-        if (responses.some((response) => !response.ok)) return;
-        const counts = (await Promise.all(responses.map((response) => response.json()))) as { unread?: number }[];
-        if (alive) setUnread(counts.reduce((sum, data) => sum + (data.unread ?? 0), 0));
-      } catch {
-        // Pas de réseau : on réessaie plus tard.
-      }
-    };
-    void peek();
-    const timer = setInterval(peek, PEEK_MS);
+    const stop = startPolling(async () => {
+      // Les messages pas lus : la discussion avec le coach + le groupe
+      const responses = await Promise.all(
+        ["/api/chat?peek=1", "/api/group?peek=1"].map((url) => fetch(url, { cache: "no-store" })),
+      );
+      if (responses.some((response) => !response.ok)) return;
+      const counts = (await Promise.all(responses.map((response) => response.json()))) as { unread?: number }[];
+      if (alive) setUnread(counts.reduce((sum, data) => sum + (data.unread ?? 0), 0));
+    }, PEEK_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [open]);
 

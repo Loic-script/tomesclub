@@ -185,7 +185,8 @@ h3,
 .on-dark .neu {
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(14px);
+  /* Pas de backdrop-filter ici : derrière il n'y a qu'un dégradé (rien ne change à l'œil),
+     et une dizaine de flous par page fait ramer les téléphones. */
   box-shadow: 0 22px 45px -15px rgba(0, 0, 0, 0.6);
 }
 
@@ -217,7 +218,6 @@ h3,
 .on-dark .neu-sm {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(10px);
   box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.5);
 }
 
@@ -362,12 +362,13 @@ html.admin-chat-open .admin-bottom-nav {
   10%, 30% { transform: rotate(-14deg) scale(1.08); }
   20%, 40% { transform: rotate(12deg) scale(1.08); }
 }
-.anim-wiggle { display: inline-flex; animation: tc-wiggle 2.6s ease-in-out infinite; transform-origin: 60% 60%; }
+.anim-wiggle { display: inline-flex; animation: tc-wiggle 2.6s ease-in-out 4 both;transform-origin: 60% 60%; }
 @keyframes tc-twinkle {
   0%, 100% { opacity: 0.2; transform: scale(0.7); }
   50% { opacity: 1; transform: scale(1.2); }
 }
-.anim-twinkle { animation: tc-twinkle 2.2s ease-in-out infinite; }
+/* 4,5 tours : l'étoile s'arrête allumée */
+.anim-twinkle { animation: tc-twinkle 2.2s ease-in-out 4.5 both; }
 @keyframes tc-shine {
   0% { transform: translateX(-120%) skewX(-18deg); }
   55%, 100% { transform: translateX(220%) skewX(-18deg); }
@@ -378,7 +379,7 @@ html.admin-chat-open .admin-bottom-nav {
   inset: 0;
   width: 45%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
-  animation: tc-shine 4.5s ease-in-out infinite;
+  animation: tc-shine 4.5s ease-in-out 4 both;
 }
 @media (prefers-reduced-motion: reduce) {
   .anim-wiggle, .anim-twinkle, .anim-shine::after { animation: none; }
@@ -390,12 +391,12 @@ html.admin-chat-open .admin-bottom-nav {
   80% { transform: translateX(-4px); }
   90% { transform: translateX(1px); }
 }
-.rail-nudge { display: inline-flex; animation: rail-nudge 3.2s ease-in-out infinite; }
+.rail-nudge { display: inline-flex; animation: rail-nudge 3.2s ease-in-out 4 both; }
 @keyframes rail-glow {
   0%, 100% { box-shadow: -10px 0 30px -12px rgba(0, 0, 0, 0.8), 0 0 0 0 rgba(247, 148, 74, 0); }
   50% { box-shadow: -10px 0 30px -12px rgba(0, 0, 0, 0.8), -4px 0 18px -4px rgba(247, 148, 74, 0.6); }
 }
-.rail-handle { animation: rail-glow 3.2s ease-in-out infinite; }
+.rail-handle { animation: rail-glow 3.2s ease-in-out 4 both; }
 @media (prefers-reduced-motion: reduce) {
   .rail-nudge, .rail-handle { animation: none; }
 }
@@ -530,17 +531,18 @@ html.admin-chat-open .admin-bottom-nav {
   80% { transform: translateX(3px); }
   90% { transform: translateX(-1px); }
 }
-.rail-nudge-right { animation: nudge-right 2.6s ease-in-out infinite; }
+.rail-nudge-right { animation: nudge-right 2.6s ease-in-out 4 both; }
 @media (prefers-reduced-motion: reduce) {
   .rail-nudge-right { animation: none; }
 }
 
-/* Accueil : les tuiles vivent doucement (lumière qui respire, reflet qui passe toutes les 7 s). */
+/* Accueil : les tuiles vivent doucement à l'ouverture (lumière qui respire, reflet qui passe), puis se calment.
+   Les décorations s'arrêtent toujours : sans fin, elles font travailler le téléphone même quand on ne touche à rien. */
 @keyframes tile-glow {
   0%, 100% { opacity: 0.55; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.18); }
 }
-.tile-glow { animation: tile-glow 5s ease-in-out infinite; }
+.tile-glow { animation: tile-glow 5s ease-in-out 2 both; }
 @keyframes tile-shine {
   0%, 72% { transform: translateX(-130%) skewX(-20deg); }
   100% { transform: translateX(260%) skewX(-20deg); }
@@ -551,10 +553,9 @@ html.admin-chat-open .admin-bottom-nav {
   inset: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
-  animation: tile-shine 7s ease-in-out infinite;
+  animation: tile-shine 7s ease-in-out 2 both;
   animation-delay: inherit;
 }
-.tile-live:hover .tile-glow { animation-duration: 2s; }
 @media (prefers-reduced-motion: reduce) {
   .tile-glow, .tile-shine::after { animation: none; }
 }
@@ -642,7 +643,7 @@ html.admin-chat-open .admin-bottom-nav {
 }
 
 /* Tuile « Take an English course » : le drapeau ondule doucement, comme au vent */
-.course-flag { animation: course-flag 9s ease-in-out infinite alternate; transform-origin: 30% 50%; }
+.course-flag { animation: course-flag 9s ease-in-out 2 alternate both; transform-origin: 30% 50%; }
 @keyframes course-flag {
   from { transform: scale(1.06) translate3d(0, 0, 0) skewY(0deg); }
   to { transform: scale(1.12) translate3d(-2%, 1%, 0) skewY(-1.2deg); }
@@ -680,16 +681,3 @@ html.admin-chat-open .admin-bottom-nav {
   .radar-ripple, .radar-sweep, .pin-float, .radar-dots::after { animation: none; }
   .pin-pop { animation-duration: 1ms; }
 }
-
-/* Podcast : les barres de l'onde montent et descendent doucement, comme une voix (décalage : --i). */
-.pod-bar {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pod-bar 1.5s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i, 0) * -170ms);
-}
-@keyframes pod-bar {
-  from { transform: scaleY(0.55); }
-  to { transform: scaleY(1.06); }
-}
-@media (prefers-reduced-motion: reduce) { .pod-bar { animation: none; } }

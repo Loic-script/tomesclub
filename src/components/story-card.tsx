@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { MemberAvatar } from "@/components/member-avatar";
 import { CrownIcon } from "@/components/podcast-art";
 import { StoryPlayer } from "@/components/story-player";
-import { REACTION_LABELS, STORY_REACTIONS, type StoryReactionKind, type StoryView } from "@/lib/stories-shared";
+import { REACTION_LABELS, shortAuthorName, STORY_REACTIONS, type StoryReactionKind, type StoryView } from "@/lib/stories-shared";
 
 // Une histoire du podcast : qui parle, le titre, le lecteur, et les réactions.
 // La même carte pour les membres et pour l'admin (sans boutons de réaction, avec « Delete »).
@@ -29,6 +29,8 @@ export function StoryCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { author } = story;
+  // Les membres voient un nom court (15 caractères) ; mon nom, et la page de l'admin, restent entiers.
+  const shownName = story.mine || !reactAction ? author.name : shortAuthorName(author.name);
   const card = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -44,8 +46,8 @@ export function StoryCard({
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={authorHref} className="break-words text-[15px] font-bold leading-snug text-white hover:underline">
-              {author.name}
+            <Link href={authorHref} title={author.name} className="break-words text-[15px] font-bold leading-snug text-white hover:underline">
+              {shownName}
             </Link>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${

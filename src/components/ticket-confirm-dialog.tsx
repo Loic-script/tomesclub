@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { createPortal } from "react-dom";
 import { stubNotches } from "@/components/ticket-icon";
+import { reloadIfOldVersion } from "@/lib/page-recovery";
 import { formatTickets } from "@/lib/tickets-shared";
 
 // La fenêtre « Use your tickets » : elle s'ouvre AVANT chaque dépense de tickets
@@ -80,7 +82,15 @@ export function TicketConfirmDialog({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const problem = await onConfirm();
+      let problem: string | null | void;
+      try {
+        problem = await onConfirm();
+      } catch (failure) {
+        // Un changement de page (ex : l'appel s'ouvre) passe aussi par ici : on le laisse faire
+        unstable_rethrow(failure);
+        if (reloadIfOldVersion(failure)) return;
+        problem = "That did not work. Check your connection and try again.";
+      }
       if (problem) {
         setError(problem);
         return;

@@ -15,6 +15,7 @@ import { Attachment, nameOf, uploadFile } from "@/components/chat-thread";
 import { MemberAvatar } from "@/components/member-avatar";
 import { UiPaperclip } from "@/components/ui-icons";
 import { REACTION_KINDS, type ChatFile, type ReactionCount } from "@/lib/chat-types";
+import { startPolling } from "@/lib/polling";
 
 type GroupMessage = {
   id: string;
@@ -85,26 +86,19 @@ export function GroupChat({ coach = false, bare = false }: { coach?: boolean; /*
 
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
+    const stop = startPolling(async () => {
       const startedAt = version.current;
-      try {
-        const response = await fetch(base, { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { messages?: GroupMessage[]; readers?: GroupReader[] };
-        if (alive && data.messages && startedAt === version.current) {
-          setMessages(data.messages);
-          setReaders(data.readers ?? []);
-        }
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
+      const response = await fetch(base, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { messages?: GroupMessage[]; readers?: GroupReader[] };
+      if (alive && data.messages && startedAt === version.current) {
+        setMessages(data.messages);
+        setReaders(data.readers ?? []);
       }
-    };
-    void load();
-    const timer = setInterval(load, EVERY_MS);
+    }, EVERY_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [base]);
 
@@ -1083,34 +1077,27 @@ export function useGroupLast(coach = false, refresh?: unknown): { last: GroupPre
   const [state, setState] = useState<{ last: GroupPreview; unread: number }>({ last: null, unread: 0 });
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const response = await fetch(coach ? "/api/group?as=coach&peek=1" : "/api/group?peek=1", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as { last?: GroupMessage | null; unread?: number };
-        const message = data.last;
-        if (!alive) return;
-        setState({
-          last: message
-            ? {
-                name: message.name,
-                body: message.body || (message.file ? `File: ${message.file.name}` : ""),
-                createdAt: message.createdAt,
-                mine: message.mine,
-              }
-            : null,
-          unread: data.unread ?? 0,
-        });
-      } catch {
-        // Pas de réseau : on réessaie au prochain tour.
-      }
-    };
-    void load();
-    const timer = setInterval(load, 10_000);
+    const stop = startPolling(async () => {
+      const response = await fetch(coach ? "/api/group?as=coach&peek=1" : "/api/group?peek=1", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { last?: GroupMessage | null; unread?: number };
+      if (!alive) return;
+      const message = data.last;
+      setState({
+        last: message
+          ? {
+              name: message.name,
+              body: message.body || (message.file ? `File: ${message.file.name}` : ""),
+              createdAt: message.createdAt,
+              mine: message.mine,
+            }
+          : null,
+        unread: data.unread ?? 0,
+      });
+    }, 10_000);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [coach, refresh]);
   return state;

@@ -86,7 +86,7 @@ export function GuideEditor({ initial }: { initial: GuideStepData[] }) {
   return (
     <div className="space-y-4 pb-24">
       {/* La barre d'actions */}
-      <div className="neu anim-rise sticky top-3 z-20 flex flex-wrap items-center gap-2 rounded-3xl px-3 py-3 sm:px-4">
+      <div className="neu anim-rise sticky top-3 z-20 flex backdrop-blur-xl flex-wrap items-center gap-2 rounded-3xl px-3 py-3 sm:px-4">
         <p className="mr-auto text-sm font-semibold text-white">
           {steps.length} {steps.length === 1 ? "step" : "steps"}
           {dirty && (

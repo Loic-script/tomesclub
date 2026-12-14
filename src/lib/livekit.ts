@@ -20,11 +20,21 @@ export function getLiveKitConfig() {
   };
 }
 
-/** Client pour gérer les salles côté serveur (lister, fermer, retirer un participant...). */
-export function createRoomServiceClient(): RoomServiceClient {
+/** Le temps d'attente pour une simple liste (accueil, Rooms, Calls) : la page ne reste pas bloquée. */
+export const LIST_TIMEOUT_SECONDS = 4;
+
+/**
+ * Client pour gérer les salles côté serveur (lister, fermer, retirer un participant...).
+ * timeoutSeconds : au-delà, on abandonne (serveur vidéo lent ou en panne).
+ */
+export function createRoomServiceClient(timeoutSeconds = 12): RoomServiceClient {
   const { url, apiKey, apiSecret } = getLiveKitConfig();
   // L'API de gestion utilise HTTP : ws:// devient http://, wss:// devient https://
-  return new RoomServiceClient(url.replace(/^ws/, "http"), apiKey, apiSecret);
+  return new RoomServiceClient(url.replace(/^ws/, "http"), apiKey, apiSecret, {
+    requestTimeout: timeoutSeconds,
+    // Une liste : pas de deuxième essai ailleurs, la page attend
+    failover: timeoutSeconds > LIST_TIMEOUT_SECONDS,
+  });
 }
 
 /**

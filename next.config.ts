@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "4mb",
     },
+    // Internet coupe pendant une action ou un changement de page : Next.js attend et réessaie
+    // quand il revient, au lieu de casser toute la page (message : components/offline-banner.tsx).
+    useOffline: true,
   },
   // En-têtes de sécurité : pas d'affichage dans un cadre d'un autre site, pas de "devinette" de type,
   // caméra / micro / partage d'écran seulement pour notre site, HTTPS retenu par le navigateur.

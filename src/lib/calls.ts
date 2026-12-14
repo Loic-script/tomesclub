@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { createRoomServiceClient } from "@/lib/livekit";
+import { createRoomServiceClient, LIST_TIMEOUT_SECONDS } from "@/lib/livekit";
 import { notifyAdmin } from "@/lib/admin-notifications";
 import { notifyMembers } from "@/lib/notifications";
 import { ringMembers } from "@/lib/rings";
@@ -253,7 +253,7 @@ export async function listActiveCalls(userId: string): Promise<ActiveCall[]> {
 
   let openRooms: Set<string>;
   try {
-    const rooms = await createRoomServiceClient().listRooms(calls.map((call) => call.id));
+    const rooms = await createRoomServiceClient(LIST_TIMEOUT_SECONDS).listRooms(calls.map((call) => call.id));
     openRooms = new Set(rooms.map((room) => room.name));
   } catch (error) {
     console.error("[listActiveCalls] serveur LiveKit indisponible", error);

@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { notifyAdmin } from "@/lib/admin-notifications";
-import { createRoomServiceClient } from "@/lib/livekit";
+import { createRoomServiceClient, LIST_TIMEOUT_SECONDS } from "@/lib/livekit";
 import { notifyAllMembers, notifyMembers } from "@/lib/notifications";
 import { ringMembers } from "@/lib/rings";
 import { prisma } from "@/lib/prisma";
@@ -143,6 +143,28 @@ export async function openLiveKitRoom(
     // LiveKit refuse lui-même les personnes en trop.
     maxParticipants: Math.min(maxParticipants, MAX_PARTICIPANTS),
   });
+}
+
+/**
+ * La même salle, créée par le même membre il y a moins de 5 minutes et toujours là ?
+ * Sur un mauvais réseau, la réponse peut se perdre et la demande repartir :
+ * on retrouve la première salle, au lieu d'en créer (et payer) une deuxième.
+ */
+export async function findSameRecentRoom(creatorId: string, input: NewRoom, scheduledFor: Date | null): Promise<string | null> {
+  const room = await prisma.room.findFirst({
+    where: {
+      createdById: creatorId,
+      createdAt: { gte: new Date(Date.now() - 5 * 60 * 1000) },
+      name: input.name.slice(0, 60),
+      topic: input.topic,
+      activity: input.activity,
+      isPrivate: input.isPrivate,
+      durationMin: input.durationMin,
+      scheduledFor,
+    },
+    select: { id: true },
+  });
+  return room?.id ?? null;
 }
 
 /**
@@ -318,9 +340,11 @@ export async function createRoom(
 export async function listOpenRooms(
   viewerId: string | null,
 ): Promise<OpenRoom[] | null> {
+  // Jamais pendant un préchargement (la demande était coupée au milieu)
+  await connection();
   let liveRooms;
   try {
-    liveRooms = await createRoomServiceClient().listRooms();
+    liveRooms = await createRoomServiceClient(LIST_TIMEOUT_SECONDS).listRooms();
   } catch (error) {
     console.error("[listOpenRooms] serveur LiveKit indisponible", error);
     return null;
@@ -365,7 +389,6 @@ export async function listOpenRooms(
   });
 
   // Les salles dont le temps est fini : on les cache et on les ferme dans LiveKit.
-  await connection();
   const finished = rows.filter(roomIsOver);
   if (finished.length > 0) {
     await Promise.allSettled(finished.map((row) => closeRoom(row.id)));
