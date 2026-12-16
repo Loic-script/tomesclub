@@ -1,8 +1,8 @@
 import { UiCalendar } from "@/components/ui-icons";
 import type { Metadata } from "next";
 import { markTabRead } from "@/lib/notifications";
-import { canCreateRooms } from "@/lib/ticket-rules";
-import { formatTickets, MEMBER_DAILY_ROOM_JOINS, TICKET_COSTS } from "@/lib/tickets-shared";
+import { roomCreateRights } from "@/lib/ticket-rules";
+import { formatTickets, MEMBER_WEEKLY_ROOM_CREATES, TICKET_COSTS } from "@/lib/tickets-shared";
 import { TicketChip } from "@/components/ticket-icon";
 import { PlanUpsell } from "@/components/plan-upsell";
 import { listInvitableMembers, privateModeFor } from "@/lib/private-rooms";
@@ -39,13 +39,13 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
   const params = await searchParams;
   const refused = params.refused === "1";
   const justScheduled = typeof params.scheduled === "string" ? params.scheduled : null;
-  const [rooms, activities, privateMode, members, scheduled, canCreate] = await Promise.all([
+  const [rooms, activities, privateMode, members, scheduled, createRights] = await Promise.all([
     listOpenRooms(user.id),
     listActivities(),
     privateModeFor(user.id),
     listInvitableMembers(user.id),
     listScheduledRooms(user.id),
-    canCreateRooms(user.id),
+    roomCreateRights(user.id),
   ]);
   const activityByKey = await getActivityMap([...(rooms ?? []), ...scheduled].map((room) => room.activity));
 
@@ -72,22 +72,27 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
         )}
 
         <div className="anim-rise" style={delay(150)}>
-          {canCreate ? (
+          {createRights.allowed ? (
+            <>
+            {createRights.weekly && (
+              <p className="mb-2 px-1 text-xs font-semibold text-white/70">Member: you can create {MEMBER_WEEKLY_ROOM_CREATES} room a week.</p>
+            )}
             <CreateRoomForm
               activities={activities}
               privateMode={privateMode}
               members={members}
               ticketCost={TICKET_COSTS.roomCreate}
             />
+            </>
           ) : (
-            // Member : il rejoint les salles ; pour en créer, il faut un abonnement
+            // Member qui a déjà créé sa salle de la semaine
             <PlanUpsell
               icon={<HostIcon />}
               plans={["class", "pro"]}
-              title="Create your own rooms"
+              title="Create more rooms"
               text="Choose the activity, the theme and the level. You host, the others join."
               ticketNote={`${formatTickets(TICKET_COSTS.roomCreate)} per room`}
-              footnote={`Member: join ${MEMBER_DAILY_ROOM_JOINS} rooms a day`}
+              footnote={`You created your room of the week. Next one on Monday.`}
             />
           )}
         </div>

@@ -42,11 +42,15 @@ export const TICKET_COSTS = {
   coaching: 10,
   workshop: 5,
   businessEnglish: 5,
+  /** Ouvrir un module de leçon que l'abonnement n'ouvre pas */
+  lessonModule: 5,
 } as const;
 
 /** Member : rejoindre une salle publique 2 fois par jour, appeler 1 fois par jour. */
 export const MEMBER_DAILY_ROOM_JOINS = 2;
 export const MEMBER_DAILY_CALLS = 1;
+/** Member : créer 1 salle par semaine (du lundi au dimanche). */
+export const MEMBER_WEEKLY_ROOM_CREATES = 1;
 
 /** Ex : 1 -> "1 ticket", 5 -> "5 tickets" */
 export const formatTickets = (n: number): string => `${n} ticket${Math.abs(n) === 1 ? "" : "s"}`;

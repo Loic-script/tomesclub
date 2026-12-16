@@ -4,19 +4,21 @@ import {
   formatTickets,
   MEMBER_DAILY_CALLS,
   MEMBER_DAILY_ROOM_JOINS,
+  MEMBER_WEEKLY_ROOM_CREATES,
   TICKET_COSTS,
 } from "@/lib/tickets-shared";
-import { addTickets, countSpentToday, getWallet, spendTickets, startOfMgDay } from "@/lib/tickets";
+import { findPack } from "@/lib/lessons-shared";
+import { addTickets, countSpentToday, getWallet, spendTickets, startOfMgDay, startOfMgWeek } from "@/lib/tickets";
 
 // Ce que coûtent les activités, et qui a le droit (étape 2 des tickets) :
 //  - entrer dans une salle publique : 1 ticket (une seule fois par salle) ; Member : 2 salles par jour ;
 //    salle programmée : le ticket est pris dès « Participate », rendu si on annule avant le début ou si l'hôte annule ;
-//  - créer une salle (publique ou privée) : 1 ticket ; un simple Member ne peut pas (Class, Pro, Leader, Coach oui) ;
+//  - créer une salle (publique ou privée) : 1 ticket ; un simple Member : 1 salle par semaine (Class, Pro, Leader, Coach : sans limite) ;
 //  - appeler (au hasard ou un membre choisi) : 1 ticket pour celui qui appelle, quand l'appel commence vraiment ;
 //    Member : 1 appel par jour ; la personne appelée ne paie rien ;
 //  - événement payant : 3 tickets à l'inscription, rendus si on se désinscrit avant le direct.
 // Avant chaque dépense, le membre confirme dans la fenêtre « Use your tickets » (TicketConfirmDialog).
-// Les leçons ne se paient pas en tickets (paiement MVola / Orange Money comme avant).
+//  - leçons : l'abonnement ouvre des niveaux ; un module qu'il n'ouvre pas s'achète 5 tickets (pour toujours).
 
 /** Abonné (Class / Pro), et rôle Leader / Coach. */
 async function memberRights(userId: string) {
@@ -45,16 +47,32 @@ function missing(total: number, cost: number): string | null {
 
 /* ---------- Salles ---------- */
 
-/** Peut-il créer une salle ? (Member seul : non.) */
-export async function canCreateRooms(userId: string): Promise<boolean> {
+/** Les salles créées cette semaine (une salle qui n'a pas pu s'ouvrir, donc remboursée, ne compte pas). */
+async function roomCreatesThisWeek(userId: string): Promise<number> {
+  const since = startOfMgWeek();
+  const [made, refunded] = await Promise.all([
+    prisma.ticketMove.count({ where: { userId, reason: "room-create", amount: { lt: 0 }, createdAt: { gte: since } } }),
+    prisma.ticketMove.count({ where: { userId, reason: "refund", label: { startsWith: "Room not opened" }, createdAt: { gte: since } } }),
+  ]);
+  return Math.max(0, made - refunded);
+}
+
+/**
+ * Peut-il créer une salle maintenant ? Class, Pro, Leader, Coach : toujours.
+ * Member : 1 salle par semaine. `weekly` = il est Member (la limite s'applique à lui).
+ */
+export async function roomCreateRights(userId: string): Promise<{ allowed: boolean; weekly: boolean }> {
   const { subscribed, staff } = await memberRights(userId);
-  return subscribed || staff;
+  if (subscribed || staff) return { allowed: true, weekly: false };
+  return { allowed: (await roomCreatesThisWeek(userId)) < MEMBER_WEEKLY_ROOM_CREATES, weekly: true };
 }
 
 /** Créer une salle : vérifie le droit et paie 1 ticket. Rend une erreur, ou null. */
 export async function payRoomCreate(userId: string, label: string): Promise<string | null> {
-  const { wallet, subscribed, staff } = await memberRights(userId);
-  if (!subscribed && !staff) return `Members can't create rooms. Get Class Member or Pro Member on the Tickets page.`;
+  const { wallet } = await memberRights(userId);
+  if (!(await roomCreateRights(userId)).allowed) {
+    return `Members can create ${MEMBER_WEEKLY_ROOM_CREATES} room a week. Come back on Monday, or get Class Member or Pro Member on the Tickets page.`;
+  }
   const lack = missing(wallet?.total ?? 0, TICKET_COSTS.roomCreate);
   if (lack) return lack;
   return spendTickets(userId, TICKET_COSTS.roomCreate, "room-create", { label: `Room created · ${label}` });
@@ -122,6 +140,33 @@ async function roomJoinsToday(userId: string): Promise<number> {
     select: { refId: true },
   });
   return (await paidRooms(userId, joins.flatMap((join) => join.refId ?? []))).size;
+}
+
+/* ---------- Leçons ---------- */
+
+/** La clé d'un module acheté : « A1:3 ». */
+const moduleKey = (packId: string, n: number) => `${packId}:${n}`;
+
+/** Les modules achetés en tickets par ce membre (ex : « A1:3 »). */
+export async function boughtModules(userId: string): Promise<Set<string>> {
+  const moves = await prisma.ticketMove.findMany({
+    where: { userId, reason: "lesson-module", amount: { lt: 0 } },
+    select: { refId: true },
+  });
+  return new Set(moves.flatMap((move) => move.refId ?? []));
+}
+
+/** Acheter un module (5 tickets). Déjà acheté : rien à payer. Rend une erreur, ou null. */
+export async function payLessonModule(userId: string, packId: string, n: number): Promise<string | null> {
+  const pack = findPack(packId);
+  const lesson = pack?.modules.find((m) => m.n === n);
+  if (!pack || !lesson) return "This lesson does not exist.";
+  const key = moduleKey(pack.id, n);
+  if (await alreadyPaid(userId, "lesson-module", key)) return null;
+  const { wallet } = await memberRights(userId);
+  const lack = missing(wallet?.total ?? 0, TICKET_COSTS.lessonModule);
+  if (lack) return lack;
+  return spendTickets(userId, TICKET_COSTS.lessonModule, "lesson-module", { refId: key, label: `Lesson · ${pack.label} Module ${n} · ${lesson.title}` });
 }
 
 /* ---------- Appels ---------- */

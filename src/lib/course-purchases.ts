@@ -4,6 +4,7 @@ import { notifyMembers } from "@/lib/notifications";
 import { asPayMethod, type PayMethod } from "@/lib/payment-methods";
 import { latestPlacement } from "@/lib/placement";
 import { prisma } from "@/lib/prisma";
+import { boughtModules } from "@/lib/ticket-rules";
 import { getWallet } from "@/lib/tickets";
 
 // Les leçons sont gratuites : l'abonnement ouvre les niveaux (voir packsForPlan).
@@ -43,6 +44,12 @@ export async function canOpenPack(userId: string, packId: string): Promise<boole
     select: { id: true },
   });
   return Boolean(paid);
+}
+
+/** Ce module est-il ouvert ? Son niveau est ouvert (abonnement, ancien achat), ou il a été acheté en tickets. */
+export async function canOpenModule(userId: string, packId: string, n: number): Promise<boolean> {
+  if ((await boughtModules(userId)).has(`${packId}:${n}`)) return true;
+  return canOpenPack(userId, packId);
 }
 
 export type CoursePaymentRow = {

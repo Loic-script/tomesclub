@@ -37,6 +37,11 @@ export function startOfMgDay(now = new Date()): Date {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - MG_OFFSET_MS);
 }
 
+/** Le lundi de cette semaine à minuit (Madagascar). */
+export function startOfMgWeek(now = new Date()): Date {
+  return new Date(nextMgMonday(now).getTime() - 7 * DAY_MS);
+}
+
 /** Le prochain lundi à minuit (Madagascar). */
 function nextMgMonday(now = new Date()): Date {
   const local = new Date(now.getTime() + MG_OFFSET_MS);

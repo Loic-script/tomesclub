@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { canOpenPack } from "@/lib/course-purchases";
+import { canOpenModule } from "@/lib/course-purchases";
 import { loadLessonHtml } from "@/lib/lessons";
 import { findPack } from "@/lib/lessons-shared";
 import { latestPlacement } from "@/lib/placement";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Lesson" };
 
 // Page /lesson/<niveau>/<module> : une leçon en plein écran (le fichier du coach, tel quel),
 // avec une barre en haut pour revenir aux leçons et passer au module suivant.
-// Modules 1-2 : gratuits. Les autres : seulement si le niveau est payé (confirmé par l'admin).
+// Ouvert si l'abonnement ouvre le niveau (ou ancien achat), ou si le module a été acheté (5 tickets).
 export default function LessonPage({ params }: PageProps<"/lesson/[pack]/[n]">) {
   return (
     <main className="flex h-dvh flex-col bg-[#f8f2f1]">
@@ -36,7 +36,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
   const pack = findPack(packId.toUpperCase());
   const lesson = pack?.modules.find((m) => m.n === n);
   if (!pack || !lesson) notFound();
-  if (!(await canOpenPack(user.id, pack.id))) redirect(`/course?pack=${pack.id}#lessons`);
+  if (!(await canOpenModule(user.id, pack.id, n))) redirect(`/course?pack=${pack.id}#lessons`);
 
   const html = await loadLessonHtml(pack.id, n);
   if (!html) notFound();
@@ -45,7 +45,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
   const prev = pack.modules[index - 1] ?? null;
   const next = pack.modules[index + 1] ?? null;
   // Le module suivant est-il ouvert pour ce membre ?
-  const nextOpen = Boolean(next);
+  const nextOpen = next ? await canOpenModule(user.id, pack.id, next.n) : false;
 
   return (
     <>
@@ -84,7 +84,7 @@ async function Lesson({ packId, n }: { packId: string; n: number }) {
             {next && (
               <Link
                 href={nextOpen ? `/lesson/${pack.id}/${next.n}` : `/course?pack=${pack.id}#lessons`}
-                aria-label={nextOpen ? `Next: Module ${next.n}, ${next.title}` : `Module ${next.n} is premium: unlock it`}
+                aria-label={nextOpen ? `Next: Module ${next.n}, ${next.title}` : `Module ${next.n} is locked: unlock it`}
                 title={next.title}
                 className="flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-extrabold text-brand transition hover:-translate-y-0.5"
               >

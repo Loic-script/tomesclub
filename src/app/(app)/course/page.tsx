@@ -8,6 +8,7 @@ import { LEVEL_NAMES, generalModule, weakSections } from "@/lib/placement-shared
 import { requireMember } from "@/lib/session";
 import { COURSE_OPEN } from "@/lib/course-access";
 import { allowedPacks, packStatuses } from "@/lib/course-purchases";
+import { boughtModules } from "@/lib/ticket-rules";
 import { findPack, LESSON_PACKS } from "@/lib/lessons-shared";
 import { LessonsSection } from "./lessons-section";
 import { MagicCircle, StarSky } from "./game-art";
@@ -33,7 +34,7 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
   if (!test) redirect("/level-test");
 
   // Les leçons : où en est chaque niveau, le numéro MVola de l'admin, le niveau ouvert au départ
-  const [statuses, params, allowed] = await Promise.all([packStatuses(user.id), searchParams, allowedPacks(user.id)]);
+  const [statuses, params, allowed, bought] = await Promise.all([packStatuses(user.id), searchParams, allowedPacks(user.id), boughtModules(user.id)]);
   const asked = typeof params.pack === "string" ? findPack(params.pack) : null;
   const mine = findPack(test.level);
   // L'onglet ouvert au départ : celui demandé dans l'adresse, sinon le niveau du membre (A2 -> onglet A2)
@@ -95,11 +96,12 @@ async function Course({ searchParams }: { searchParams: PageProps<"/course">["se
           </Link>
         </section>
 
-        {/* Les leçons : gratuites, les niveaux ouverts dépendent de l'abonnement */}
+        {/* Les leçons : l'abonnement ouvre des niveaux ; un autre module s'achète 5 tickets */}
         <LessonsSection
           packs={LESSON_PACKS}
           statuses={statuses}
           allowed={allowed}
+          bought={[...bought]}
           myLevel={test.level}
           initialPack={initialPack}
         />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
   type LessonModule,
@@ -8,12 +9,16 @@ import {
   type PackId,
   type PackStatus,
 } from "@/lib/lessons-shared";
+import { TicketConfirmDialog } from "@/components/ticket-confirm-dialog";
+import { TicketChip } from "@/components/ticket-icon";
+import { TICKET_COSTS } from "@/lib/tickets-shared";
+import { unlockModuleAction } from "./actions";
 import { MagicCircle, Mascot, StarSky } from "./game-art";
 
 // Les leçons, façon menu de jeu : un ciel étoilé, un carrousel de modules (la carte du centre
 // en grand avec un cadre doré, les voisines plus petites), « START LESSON », et une barre de
-// dialogue en bas avec la mascotte. Les leçons sont gratuites : l'abonnement ouvre les niveaux
-// (Member : aucun ; Class : son niveau et le suivant ; Pro : tous).
+// dialogue en bas avec la mascotte. L'abonnement ouvre des niveaux (Member : aucun ; Class : son niveau
+// et le suivant ; Pro : tous). Un module fermé s'achète 5 tickets, et reste ouvert pour toujours.
 
 const rise = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
@@ -21,6 +26,7 @@ export function LessonsSection({
   packs,
   statuses,
   allowed,
+  bought,
   myLevel,
   initialPack,
 }: {
@@ -28,24 +34,28 @@ export function LessonsSection({
   statuses: Record<PackId, PackStatus>;
   /** Les niveaux que l'abonnement ouvre (un niveau payé reste ouvert) */
   allowed: PackId[];
+  /** Les modules achetés en tickets (« A1:3 ») */
+  bought: string[];
   /** Le niveau du membre (son test) */
   myLevel: string;
   initialPack: PackId;
 }) {
   const [selected, setSelected] = useState<PackId>(initialPack);
   const [focus, setFocus] = useState(0);
+  // Le module qu'on achète (la fenêtre « Use your tickets » est ouverte)
+  const [buying, setBuying] = useState<LessonModule | null>(null);
+  const router = useRouter();
   const pack = packs.find((p) => p.id === selected) ?? packs[0];
   const status = statuses[pack.id];
   // Ouvert : l'abonnement ouvre ce niveau (ou il a été payé avant)
   const unlocked = status === "paid" || allowed.includes(pack.id);
   const modules = pack.modules;
   const current: LessonModule | undefined = modules[focus];
-  const planLocked = !unlocked;
-  const isOpen = (m: LessonModule | undefined) => Boolean(m) && unlocked;
+  const isOpen = (m: LessonModule | undefined) => Boolean(m) && (unlocked || bought.includes(`${pack.id}:${m!.n}`));
   const planMessage =
     allowed.length === 0
-      ? "Courses are for Class Member and Pro Member."
-      : "Class Member opens your level and the next. Pro Member opens all levels.";
+      ? "Or get Class Member or Pro Member: whole levels open."
+      : "Or Pro Member: all levels open.";
 
   function choosePack(id: PackId) {
     setSelected(id);
@@ -137,7 +147,7 @@ export function LessonsSection({
         ) : (
           <>
             <p className="game-blink mt-3 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-white/55">
-              {current && isOpen(current) ? "Tap the card to start" : "Locked by your plan"}
+              {current && isOpen(current) ? "Tap the card to start" : `Unlock it for ${TICKET_COSTS.lessonModule} tickets`}
             </p>
 
             {/* Le carrousel */}
@@ -178,7 +188,7 @@ export function LessonsSection({
                     type="button"
                     role="option"
                     aria-selected={center}
-                    aria-label={center ? `${m.title}: locked by your plan` : `Module ${m.n}: ${m.title}`}
+                    aria-label={center ? `${m.title}: locked` : `Module ${m.n}: ${m.title}`}
                     onClick={() => !center && setFocus(i)}
                     className={cls}
                     style={style}
@@ -235,16 +245,25 @@ export function LessonsSection({
                   Start lesson
                   <StartHint />
                 </Link>
-              ) : planLocked ? (
-                <Link
-                  href="/tickets"
-                  className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent px-6 py-2.5 font-display text-[14px] font-extrabold uppercase tracking-[0.12em] text-[#2a0a1c] shadow-[0_14px_28px_-12px_rgba(233,196,106,0.8)] transition duration-300 hover:-translate-y-0.5"
+              ) : current ? (
+                <button
+                  type="button"
+                  onClick={() => setBuying(current)}
+                  className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#e9c46a] to-accent py-2 pl-5 pr-2 font-display text-[14px] font-extrabold uppercase tracking-[0.12em] text-[#2a0a1c] shadow-[0_14px_28px_-12px_rgba(233,196,106,0.8)] transition duration-300 hover:-translate-y-0.5"
                 >
                   <LockIcon className="size-4" />
-                  See the plans
-                </Link>
+                  Unlock
+                  <TicketChip count={TICKET_COSTS.lessonModule} title="Cost" />
+                </button>
               ) : null}
-              {planLocked && <p className="text-center text-[11.5px] text-white/50">{planMessage}</p>}
+              {current && !isOpen(current) && (
+                <p className="text-center text-[11.5px] text-white/50">
+                  Yours forever. {planMessage}{" "}
+                  <Link href="/tickets" className="font-bold text-[#f3d98b] underline-offset-2 hover:underline">
+                    See the plans
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* La barre de dialogue, avec la mascotte */}
@@ -253,7 +272,7 @@ export function LessonsSection({
                 <Mascot className="-mt-10 size-20 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]" />
                 <div className="min-w-0 pb-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e9c46a]">
-                    Module {current.n} · {planLocked ? "Locked by your plan" : "Open"}
+                    Module {current.n} · {isOpen(current) ? "Open" : "Locked"}
                   </p>
                   <p key={`${pack.id}-${current.n}`} className="game-type text-[14px] font-semibold leading-snug text-[#f6e7b8]">
                     {current.summary ?? current.title}
@@ -290,7 +309,7 @@ export function LessonsSection({
                         <CheckIcon className="size-3" />
                       </span>
                     ) : (
-                      <LockIcon className="size-4 text-white/45" />
+                      <TicketChip count={TICKET_COSTS.lessonModule} title="Cost" short />
                     )}
                   </span>
                   <span className={`mt-2 font-display text-[14.5px] font-extrabold leading-tight ${open ? "text-[#f3d98b]" : "text-white/55"}`}>{m.title}</span>
@@ -307,7 +326,7 @@ export function LessonsSection({
                     <button
                       type="button"
                       onClick={() => setFocus(i)}
-                      aria-label={`${m.title}: locked by your plan`}
+                      aria-label={`${m.title}: locked, ${TICKET_COSTS.lessonModule} tickets`}
                       className={tile}
                     >
                       {inner}
@@ -320,6 +339,19 @@ export function LessonsSection({
         </div>
       )}
 
+      {buying && (
+        <TicketConfirmDialog
+          kind="Lesson"
+          title="Unlock this module?"
+          item={`${pack.label} · Module ${buying.n} · ${buying.title}`}
+          cost={TICKET_COSTS.lessonModule}
+          note="The module stays open for you, forever."
+          confirmLabel="Unlock"
+          onConfirm={() => unlockModuleAction(pack.id, buying.n)}
+          onClose={() => setBuying(null)}
+          onDone={() => router.push(`/lesson/${pack.id}/${buying.n}`)}
+        />
+      )}
     </section>
   );
 }
@@ -390,7 +422,7 @@ function StatusPill({ open, hasModules }: { open: boolean; hasModules: boolean }
   return (
     <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-bold text-white/75 ring-1 ring-white/15">
       <LockIcon className="size-3" />
-      Your plan
+      By module
     </span>
   );
 }

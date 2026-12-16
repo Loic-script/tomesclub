@@ -6,8 +6,10 @@ import { formatAriary } from "@/lib/lessons-shared";
 import {
   MEMBER_DAILY_CALLS,
   MEMBER_DAILY_ROOM_JOINS,
+  MEMBER_WEEKLY_ROOM_CREATES,
   planPrice,
   PLANS,
+  TICKET_COSTS,
   WEEKLY_FREE_TICKETS,
   type PlanId,
 } from "@/lib/tickets-shared";
@@ -34,6 +36,8 @@ const CARDS: CardInfo[] = [
       `${WEEKLY_FREE_TICKETS} free tickets every Monday`,
       `${MEMBER_DAILY_ROOM_JOINS} public rooms a day`,
       `${MEMBER_DAILY_CALLS} call a day`,
+      `${MEMBER_WEEKLY_ROOM_CREATES} room to create a week`,
+      `Course modules: ${TICKET_COSTS.lessonModule} tickets each`,
       "Level test and events",
     ],
   },
