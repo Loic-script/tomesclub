@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
-import { countUnread, markTabRead } from "@/lib/notifications";
+import { markTabRead } from "@/lib/notifications";
 import { GuideButton } from "@/components/guide-dialog";
 import { getGuideSteps, shouldShowGuide } from "@/lib/guide";
 import { markGuideSeenAction } from "../guide-actions";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { delay, PageHeader } from "@/components/app-ui";
 import { MemberAvatar } from "@/components/member-avatar";
 import { EventCover } from "@/components/event-cover";
-import { CountUp } from "@/components/count-up";
 import { EventsCarousel } from "./events-carousel";
 import { formatWhen, listScheduledRooms } from "@/lib/rooms";
 import { ScheduledRoomCard } from "../rooms/scheduled-room-card";
@@ -25,7 +24,11 @@ import { requireMember } from "@/lib/session";
 import { latestPlacement } from "@/lib/placement";
 import { LEVEL_NAMES, type Level } from "@/lib/placement-shared";
 import { COURSE_OPEN } from "@/lib/course-access";
-import { countStories } from "@/lib/stories";
+import { listStories, storyLimitMessage } from "@/lib/stories";
+import { StoryCard } from "@/components/story-card";
+import { StoryComposer } from "../storytelling/story-composer";
+import { commentStoryAction, deleteMyStoryAction, deleteStoryCommentAction, reactToStoryAction } from "../storytelling/actions";
+import { ActivityIcon } from "@/components/activity-icon";
 import { PodcastArt, PodcastBadge } from "@/components/podcast-art";
 import { TicketChip } from "@/components/ticket-icon";
 import { TICKET_COSTS } from "@/lib/tickets-shared";
@@ -35,6 +38,9 @@ export const metadata: Metadata = { title: "Home" };
 
 // Page /home : l'accueil de l'application — un coup d'œil sur le club
 // et les grandes tuiles vers chaque section.
+/** Combien d'histoires du podcast sur l'accueil (les autres : « More stories »). */
+const HOME_STORIES = 5;
+
 export default function HomePage() {
   return (
     <Suspense fallback={<p className="pt-20 text-center text-white/60">Loading...</p>}>
@@ -68,12 +74,11 @@ async function loadHome(userId: string) {
         liveEndedAt: true,
       },
     }),
-    prisma.event.count({ where: { kind: "event", status: "published", startsAt: { gte: soon } } }),
-    prisma.profile.count({ where: { completedAt: { not: null } } }),
     // Mon dernier test de niveau (la tuile « Take an English course »)
     latestPlacement(userId),
-    // Les histoires du podcast
-    countStories(),
+    // Le podcast : les histoires les plus récentes d'abord, et ma limite du jour
+    listStories({ viewerId: userId, take: HOME_STORIES }),
+    storyLimitMessage(userId),
   ]);
 }
 
@@ -81,13 +86,14 @@ async function HomeDashboard() {
   const user = await requireMember();
   // Ce menu est ouvert : sa pastille disparaît
   await markTabRead(user.id, "home");
-  const [[profile, activeCalls, rooms, nextEvents, upcomingCount, membersCount, placement, storiesCount], unread, guideSteps, firstVisit] =
-    await Promise.all([loadHome(user.id), countUnread(user.id), getGuideSteps(), shouldShowGuide(user.id)]);
+  const [[profile, activeCalls, rooms, nextEvents, placement, { stories, hasMore }, storyLimit], guideSteps, firstVisit] =
+    await Promise.all([loadHome(user.id), getGuideSteps(), shouldShowGuide(user.id)]);
   // Mes inscriptions aux prochains événements (pour le bouton Register), et le numéro MVola de l'admin
   const registrations = await getEventRegistrations(nextEvents.map((event) => event.id), user.id);
-  // Les salles programmées à venir (les 3 plus proches)
+  // Les salles : celles en direct d'abord, puis les programmées (la plus proche d'abord)
   const scheduled = await listScheduledRooms(user.id, 8);
-  const scheduledActivities = await getActivityMap(scheduled.map((room) => room.activity));
+  const live = rooms ?? [];
+  const scheduledActivities = await getActivityMap([...live, ...scheduled].map((room) => room.activity));
 
   return (
     <>
@@ -204,17 +210,21 @@ async function HomeDashboard() {
         )}
 
         {/* Les salles programmées : compte à rebours et « Participate » */}
-        {scheduled.length > 0 && (
+        {live.length + scheduled.length > 0 && (
           <section className="anim-rise" style={delay(320)}>
             <div className="mb-2.5 flex items-center justify-between px-1">
               <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-                {scheduled.length > 1 ? "Scheduled rooms" : "Scheduled room"}
+                {live.length > 0 ? "Rooms" : scheduled.length > 1 ? "Scheduled rooms" : "Scheduled room"}
               </h2>
               <Link href="/rooms" className="text-xs font-semibold text-white/60 transition hover:text-white">
                 See all ›
               </Link>
             </div>
             <EventsCarousel>
+              {live.map((room) => {
+                const activity = room.activity ? scheduledActivities.get(room.activity) : undefined;
+                return <LiveRoomCard key={room.id} room={room} activityName={activity?.name ?? null} activityIcon={activity?.icon ?? null} />;
+              })}
               {scheduled.map((room) => {
                 const activity = room.activity ? scheduledActivities.get(room.activity) : undefined;
                 return (
@@ -234,76 +244,52 @@ async function HomeDashboard() {
           </section>
         )}
 
-        {/* Les tuiles de couleur, en mosaïque (deux hautes, quatre normales) avec le chiffre du moment */}
-        <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5 [grid-auto-flow:dense]">
-          {/* Le cours d'anglais : une tuile unique, avec le drapeau en couverture */}
+        {/* Le cours d'anglais et le podcast */}
+        <div className="grid auto-rows-[8.25rem] grid-cols-2 gap-3.5">
           <CourseTile level={placement?.level ?? null} locked={!COURSE_OPEN} />
-          {/* Le podcast : une grande tuile claire, avec le micro et son onde */}
-          <PodcastTile count={storiesCount} />
-          <Tile
-            href="/calls"
-            tickets={TICKET_COSTS.call}
-            title="Calls"
-            value={activeCalls.length}
-            unit="now"
-            hint="Talk to a member"
-            tone="from-accent/60 to-brand/55"
-            tall
-            delayMs={200}
-            icon={<PhoneIcon className="size-4" />}
-          />
-          <Tile
-            href="/rooms"
-            tickets={TICKET_COSTS.roomJoin}
-            title="Rooms"
-            value={rooms === null ? "–" : rooms.length}
-            unit="open"
-            hint="Group talks"
-            tone="from-indigo-400/40 to-navy/70"
-            delayMs={280}
-            icon={<PeopleIcon className="size-4" />}
-          />
-          <Tile
-            href="/events"
-            title="Events"
-            value={upcomingCount}
-            unit="ahead"
-            hint="Classes & news"
-            tone="from-brand/60 to-brand-dark/50"
-            delayMs={360}
-            icon={<CalendarIcon className="size-4" />}
-          />
-          <Tile
-            href="/members"
-            title="Members"
-            value={membersCount}
-            unit="in the club"
-            hint="Everyone"
-            tone="from-cream/35 via-accent/35 to-accent/15"
-            delayMs={440}
-            icon={<MembersIcon className="size-4" />}
-          />
-          <Tile
-            href="/notifications"
-            title="Notifications"
-            value={unread}
-            unit="new"
-            hint="What's new for you"
-            tone="from-rose-400/45 to-brand/55"
-            tall
-            delayMs={520}
-            icon={<BellIcon className="size-4" />}
-          />
-          <Tile
-            href="/profile"
-            title="Profile"
-            value="Me"
-            hint="Your info & photo"
-            tone="from-violet-400/35 to-navy/70"
-            delayMs={600}
-            icon={<UserIcon className="size-4" />}
-          />
+          <PodcastTile />
         </div>
+
+        {/* Le podcast, ici même : créer une histoire, puis les plus récentes en haut */}
+        <section className="anim-rise space-y-4" style={delay(360)} aria-labelledby="home-stories">
+          <div className="max-sm:-mx-4">
+            <StoryComposer limitMessage={storyLimit} />
+          </div>
+          <div className="flex items-center justify-between px-1">
+            <h2 id="home-stories" className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+              Listen to the club
+            </h2>
+            <Link href="/storytelling" className="text-xs font-semibold text-white/60 transition hover:text-white">
+              See all ›
+            </Link>
+          </div>
+          {stories.length === 0 ? (
+            <p className="neu rounded-3xl px-5 py-6 text-center text-sm text-white/70">No story yet. Be the first: press Record audio.</p>
+          ) : (
+            <ul className="space-y-4">
+              {stories.map((story) => (
+                // Le menu « ••• » ouvert passe au-dessus de la carte suivante
+                <li key={story.id} className="relative has-[[aria-expanded=true]]:z-20">
+                  <StoryCard
+                    story={story}
+                    authorHref={story.mine ? "/profile" : `/members/${story.author.id}`}
+                    reactAction={reactToStoryAction}
+                    commentAction={commentStoryAction}
+                    deleteCommentAction={deleteStoryCommentAction}
+                    deleteAction={story.mine ? deleteMyStoryAction : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasMore && (
+            <p className="text-center">
+              <Link href="/storytelling" className="neu-sm neu-btn inline-flex min-h-11 items-center rounded-full px-6 text-sm font-bold text-white">
+                More stories
+              </Link>
+            </p>
+          )}
+        </section>
       </div>
     </>
   );
@@ -311,76 +297,54 @@ async function HomeDashboard() {
 
 /* ---------- Petits morceaux ---------- */
 
-/**
- * Une tuile de couleur : le nom en haut, un grand chiffre, une petite étoile,
- * et un motif léger dans le coin. "tall" = deux fois plus haute.
- */
-function Tile({
-  href,
-  title,
-  value,
-  unit,
-  hint,
-  tone,
-  tall = false,
-  wide = false,
-  delayMs,
-  icon,
-  tickets,
+/** Une salle en direct, dans le carrousel des salles (avant les salles programmées). */
+function LiveRoomCard({
+  room,
+  activityName,
+  activityIcon,
 }: {
-  href: string;
-  /** Ce que coûte l'activité (pastille dorée à la place de l'étoile) */
-  tickets?: number;
-  title: string;
-  value: number | string;
-  unit?: string;
-  hint: string;
-  /** Les couleurs du dégradé (classes Tailwind from-/via-/to-). */
-  tone: string;
-  tall?: boolean;
-  /** Toute la largeur (deux colonnes). */
-  wide?: boolean;
-  delayMs: number;
-  icon: ReactNode;
+  room: NonNullable<Awaited<ReturnType<typeof listOpenRooms>>>[number];
+  activityName: string | null;
+  activityIcon: string | null;
 }) {
+  const full = room.maxParticipants !== null && room.participants >= room.maxParticipants;
   return (
-    <Link
-      href={href}
-      style={delay(delayMs)}
-      className={`anim-rise tile-live group relative isolate flex flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${tone} p-4 text-white shadow-[0_18px_35px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/15 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] hover:shadow-[0_30px_55px_-18px_rgba(0,0,0,0.9)] active:scale-[0.97] ${
-        tall ? "row-span-2" : ""
-      } ${wide ? "col-span-2" : ""}`}
-    >
-      {/* Lumière douce (elle respire), reflet qui passe de temps en temps, motif décoratif */}
-      <span aria-hidden className="tile-glow absolute -right-16 -top-16 -z-10 size-44 bg-[radial-gradient(closest-side,rgba(255,255,255,0.22),transparent)]" />
-      <span aria-hidden className="tile-shine pointer-events-none absolute inset-0 -z-10" style={{ animationDelay: `${delayMs * 4}ms` }} />
-      <TilePattern />
-
-      <span className="flex items-start justify-between gap-2">
-        <span className="font-display text-[15px] font-bold leading-tight drop-shadow-sm">{title}</span>
-        {tickets ? (
-          <TicketChip count={tickets} title="Cost" short />
-        ) : (
-          <SparkleIcon className="size-4 shrink-0 text-white/85 transition-transform duration-500 group-hover:rotate-90" />
-        )}
-      </span>
-
-      <span className={`flex items-baseline gap-1.5 ${tall ? "mt-auto" : "mt-auto"}`}>
-        <span
-          className={`font-display font-extrabold leading-none tracking-tight drop-shadow ${
-            tall ? "text-6xl" : "text-[2.6rem]"
-          }`}
-        >
-          {typeof value === "number" ? <CountUp value={value} delayMs={delayMs + 150} /> : value}
+    <article className="neu flex h-full flex-col rounded-3xl p-5">
+      <div className="flex gap-4">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-brand text-white shadow-lg ring-1 ring-white/20">
+          {activityIcon ? <ActivityIcon icon={activityIcon} className="size-7" /> : <PeopleIcon className="size-6" />}
         </span>
-        {unit && <span className="text-xs font-semibold text-white/80">{unit}</span>}
-      </span>
-
-      <span className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-white/85">
-        <span className="flex size-6 items-center justify-center rounded-lg bg-white/20 transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-125">{icon}</span>
-        <span className="break-words">{hint}</span>
-      </span>
-    </Link>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+              <span aria-hidden className="size-1.5 rounded-full bg-white" />
+              Live now
+            </span>
+            {activityName && <span className="text-[11px] font-bold uppercase tracking-wider text-accent">{activityName}</span>}
+          </p>
+          <h3 className="mt-1 break-words font-display text-lg font-bold leading-snug text-white">{room.name}</h3>
+          {room.topic && <p className="mt-0.5 break-words text-sm text-white/75">{room.topic}</p>}
+          <p className="mt-1.5 text-xs text-white/60">
+            Hosted by {room.isMine ? "you" : room.hostName} · {room.participants}
+            {room.maxParticipants !== null && `/${room.maxParticipants}`} in the room
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex justify-end pt-4">
+        {full ? (
+          <span className="rounded-full bg-white/10 px-5 py-2 text-sm font-bold text-white/50">Full</span>
+        ) : (
+          <Link
+            href={`/room/${room.id}`}
+            prefetch={false}
+            className="neu-btn inline-flex min-h-11 items-center gap-2 rounded-full bg-gradient-to-r from-accent to-brand px-6 text-sm font-bold text-white shadow-md"
+          >
+            Join
+            {!room.isMine && !room.isPrivate && !room.paid && <TicketChip count={TICKET_COSTS.roomJoin} title="Cost" />}
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -492,7 +456,7 @@ function CourseTileContent({ level, locked }: { level: Level | null; locked: boo
  * La tuile « Podcast » : la seule tuile claire de l'accueil. Le micro à gauche, son onde qui file
  * jusqu'au bord droit, et le nom en grandes lettres espacées, comme une affiche d'émission.
  */
-function PodcastTile({ count }: { count: number }) {
+function PodcastTile() {
   return (
     <Link
       href="/storytelling"
@@ -506,9 +470,6 @@ function PodcastTile({ count }: { count: number }) {
         <span className="min-w-0">
           <span className="block font-display text-[1.7rem] font-extrabold uppercase leading-none tracking-[0.26em]! min-[380px]:text-[2rem]">Podcast</span>
           <span className="mt-2 block text-xs font-bold uppercase leading-none tracking-[0.5em] text-brand">Storytelling</span>
-          <span className="mt-2 block text-[13px] font-semibold leading-tight text-[#2a1238]/80">
-            {count === 0 ? "Be the first to tell a story" : `${count} ${count === 1 ? "story" : "stories"} to listen to`}
-          </span>
         </span>
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-brand text-white shadow-[0_10px_20px_-8px_rgba(156,11,59,0.8)] transition-transform duration-500 group-hover:scale-110">
           <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-6">
@@ -517,35 +478,6 @@ function PodcastTile({ count }: { count: number }) {
         </span>
       </span>
     </Link>
-  );
-}
-
-/** Le motif léger dans le coin (lignes et points, comme un circuit). */
-function TilePattern() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 80 80"
-      className="absolute -bottom-3 -right-3 -z-10 size-20 text-white/15"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    >
-      <path d="M10 70h20l10-10h20M20 78V60l8-8h24M40 80V66l6-6h30M60 50v-8l8-8h12" />
-      <circle cx="60" cy="60" r="2.2" fill="currentColor" />
-      <circle cx="52" cy="52" r="2.2" fill="currentColor" />
-      <circle cx="60" cy="42" r="2.2" fill="currentColor" />
-      <circle cx="30" cy="70" r="2.2" fill="currentColor" />
-    </svg>
-  );
-}
-
-function SparkleIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className={className} fill="currentColor">
-      <path d="M12 2c.4 3.6 1.6 6 3.3 7.7C17 11.4 19.4 12.6 23 13c-3.6.4-6 1.6-7.7 3.3C13.6 18 12.4 20.4 12 24c-.4-3.6-1.6-6-3.3-7.7C7 14.6 4.6 13.4 1 13c3.6-.4 6-1.6 7.7-3.3C10.4 8 11.6 5.6 12 2Z" />
-    </svg>
   );
 }
 
@@ -594,46 +526,6 @@ function PeopleIcon({ className }: { className?: string }) {
       <path d="M2.8 19a6.2 6.2 0 0 1 12.4 0" />
       <circle cx="17" cy="9.5" r="2.4" />
       <path d="M15.6 14.5a4.9 4.9 0 0 1 5.6 4.5" />
-    </svg>
-  );
-}
-
-function CalendarIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <rect x="3" y="5" width="18" height="16" rx="2.5" />
-      <path d="M8 3v4M16 3v4M3 10h18" />
-    </svg>
-  );
-}
-
-function MembersIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <circle cx="12" cy="7.5" r="3" />
-      <path d="M6.5 19a5.5 5.5 0 0 1 11 0" />
-      <circle cx="5" cy="10" r="2.1" />
-      <path d="M1.8 17.5a3.6 3.6 0 0 1 4-3" />
-      <circle cx="19" cy="10" r="2.1" />
-      <path d="M22.2 17.5a3.6 3.6 0 0 0-4-3" />
-    </svg>
-  );
-}
-
-function BellIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.5 1.8 6.5H4.2S6 14 6 9.5Z" />
-      <path d="M10 19.5a2 2 0 0 0 4 0" />
-    </svg>
-  );
-}
-
-function UserIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <circle cx="12" cy="8" r="3.6" />
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
     </svg>
   );
 }

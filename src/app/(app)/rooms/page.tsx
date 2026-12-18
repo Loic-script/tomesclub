@@ -71,81 +71,11 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
           </div>
         )}
 
-        <div className="anim-rise" style={delay(150)}>
-          {createRights.allowed ? (
-            <>
-            {createRights.weekly && (
-              <p className="mb-2 px-1 text-xs font-semibold text-white/70">Member: you can create {MEMBER_WEEKLY_ROOM_CREATES} room a week.</p>
-            )}
-            <CreateRoomForm
-              activities={activities}
-              privateMode={privateMode}
-              members={members}
-              ticketCost={TICKET_COSTS.roomCreate}
-            />
-            </>
-          ) : (
-            // Member qui a déjà créé sa salle de la semaine
-            <PlanUpsell
-              icon={<HostIcon />}
-              plans={["class", "pro"]}
-              title="Create more rooms"
-              text="Choose the activity, the theme and the level. You host, the others join."
-              ticketNote={`${formatTickets(TICKET_COSTS.roomCreate)} per room`}
-              footnote={`You created your room of the week. Next one on Monday.`}
-            />
-          )}
-        </div>
-
-        {/* Les salles programmées : tout le monde les voit, et peut dire « je participe »
-            (elles ne dépendent pas du serveur vidéo : elles s'affichent toujours) */}
-        {(
-          <section className="anim-rise space-y-3" style={delay(220)}>
-            <h2 className="flex items-center gap-2 px-1 font-display text-lg font-bold text-white">
-              Scheduled
-              <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-bold text-accent">{scheduled.length}</span>
-            </h2>
-            {justScheduled && (
-              <p className="rounded-2xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30">
-                ✓ Your room is scheduled. Everyone was notified, and it opens by itself at the time.
-              </p>
-            )}
-            {scheduled.length === 0 && (
-              <GlassCard className="flex items-center gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl" aria-hidden>
-                  <UiCalendar className="size-5 text-accent" />
-                </span>
-                <p className="text-sm text-white/65">
-                  No room scheduled yet. Tap <b className="text-white">Create a room</b>, then{" "}
-                  <b className="text-white">Schedule for later</b> to plan one.
-                </p>
-              </GlassCard>
-            )}
-            <ul className="space-y-3">
-              {scheduled.map((room) => {
-                const activity = room.activity ? activityByKey.get(room.activity) : undefined;
-                return (
-                  <li key={room.id}>
-                    <ScheduledRoomCard
-                      highlight={room.id === justScheduled}
-                      room={{
-                        ...room,
-                        activityName: activity?.name ?? null,
-                        activityIcon: activity?.icon ?? null,
-                        levelLabel: levelLabel(room.level),
-                        whenLabel: formatWhen(new Date(room.startsAt)),
-                      }}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        <div className="anim-rise space-y-3" style={delay(280)}>
+        {/* Les salles en direct : tout en haut. Aucune : la partie ne s'affiche pas */}
+        {(rooms === null || rooms.length > 0) && (
+        <div className="anim-rise space-y-3" style={delay(150)}>
           <h2 className="px-1 font-display text-lg font-bold text-white">
-            Open rooms
+            Live now
           </h2>
 
           {rooms === null ? (
@@ -153,12 +83,6 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
               <p className="text-sm text-amber-300">
                 The video server is not running, so rooms are unavailable right
                 now.
-              </p>
-            </GlassCard>
-          ) : rooms.length === 0 ? (
-            <GlassCard>
-              <p className="text-center text-sm text-white/60">
-                No open room right now. Be the first to create one!
               </p>
             </GlassCard>
           ) : (
@@ -286,6 +210,81 @@ async function RoomsHome({ searchParams }: { searchParams: PageProps<"/rooms">["
             </ul>
           )}
         </div>
+        )}
+
+        {/* Les salles programmées : tout le monde les voit, et peut dire « je participe »
+            (elles ne dépendent pas du serveur vidéo : elles s'affichent toujours) */}
+        {(
+          <section className="anim-rise space-y-3" style={delay(200)}>
+            <h2 className="flex items-center gap-2 px-1 font-display text-lg font-bold text-white">
+              Scheduled
+              <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-bold text-accent">{scheduled.length}</span>
+            </h2>
+            {justScheduled && (
+              <p className="rounded-2xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30">
+                ✓ Your room is scheduled. Everyone was notified, and it opens by itself at the time.
+              </p>
+            )}
+            {scheduled.length === 0 && (
+              <GlassCard className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl" aria-hidden>
+                  <UiCalendar className="size-5 text-accent" />
+                </span>
+                <p className="text-sm text-white/65">
+                  No room scheduled yet. Tap <b className="text-white">Create a room</b>, then{" "}
+                  <b className="text-white">Schedule for later</b> to plan one.
+                </p>
+              </GlassCard>
+            )}
+            <ul className="space-y-3">
+              {scheduled.map((room) => {
+                const activity = room.activity ? activityByKey.get(room.activity) : undefined;
+                return (
+                  <li key={room.id}>
+                    <ScheduledRoomCard
+                      highlight={room.id === justScheduled}
+                      room={{
+                        ...room,
+                        activityName: activity?.name ?? null,
+                        activityIcon: activity?.icon ?? null,
+                        levelLabel: levelLabel(room.level),
+                        whenLabel: formatWhen(new Date(room.startsAt)),
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+
+        <div className="anim-rise" style={delay(150)}>
+          {createRights.allowed ? (
+            <>
+            {createRights.weekly && (
+              <p className="mb-2 px-1 text-xs font-semibold text-white/70">Member: you can create {MEMBER_WEEKLY_ROOM_CREATES} room a week.</p>
+            )}
+            <CreateRoomForm
+              activities={activities}
+              privateMode={privateMode}
+              members={members}
+              ticketCost={TICKET_COSTS.roomCreate}
+            />
+            </>
+          ) : (
+            // Member qui a déjà créé sa salle de la semaine
+            <PlanUpsell
+              icon={<HostIcon />}
+              plans={["class", "pro"]}
+              title="Create more rooms"
+              text="Choose the activity, the theme and the level. You host, the others join."
+              ticketNote={`${formatTickets(TICKET_COSTS.roomCreate)} per room`}
+              footnote={`You created your room of the week. Next one on Monday.`}
+            />
+          )}
+        </div>
+
       </div>
     </>
   );
